@@ -47,8 +47,8 @@ struct ThermalState {
 
 // Integriert von t0 bis t1 (Gyr seit Akkretion). surfaceK(t) ist die mittlere
 // Oberflächentemperatur, wet(t) gibt an, ob flüssiges Wasser die Lithosphäre schwächt.
-void advance(const ThermalBody &b, ThermalState &s, double t0, double t1,
-             const std::function<double(double)> &surfaceK, const std::function<bool(double)> &wet);
+void advance(const ThermalBody &b, ThermalState &s, double t0, double t1, const std::function<double(double)> &surfaceK,
+             const std::function<bool(double)> &wet);
 // Abgeleitete Größen und Regime zum Zeitpunkt t ohne Zeitschritt.
 void evaluate(const ThermalBody &b, ThermalState &s, double t, double surfaceK, bool wet);
 // Erdgeometrie exakt wie in THERMINT (für den Vergleichstest).

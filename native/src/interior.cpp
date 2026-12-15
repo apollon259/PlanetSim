@@ -45,9 +45,9 @@ Interior solveInterior(double core, double mantle, double hydro, double surfaceK
         if (auto it = memo.find(key); it != memo.end())
             return it->second;
     }
-    std::string text = tools::run("magrathea.exe", L"third_party\\Magrathea",
-                                  {{"aufbau.cfg", configText(core, mantle, hydro, surfaceK)}},
-                                  "\"{DIR}/aufbau.cfg\"", "struktur.txt");
+    std::string text =
+        tools::run("magrathea.exe", L"third_party\\Magrathea",
+                   {{"aufbau.cfg", configText(core, mantle, hydro, surfaceK)}}, "\"{DIR}/aufbau.cfg\"", "struktur.txt");
     Interior r;
     std::istringstream in(text);
     std::string line;

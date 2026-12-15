@@ -7,12 +7,12 @@
 #include <vector>
 
 struct InteriorLayer {
-    std::string phase;           // Phasenname aus Magrathea
+    std::string phase;             // Phasenname aus Magrathea
     double innerM = 0, outerM = 0; // Radien in Metern
     double bottomGPa = 0, topGPa = 0;
 };
 struct Interior {
-    bool solved = false; // false: Magrathea fand keine Lösung, Werte aus Ersatzmodell
+    bool solved = false;                               // false: Magrathea fand keine Lösung, Werte aus Ersatzmodell
     double radius = 0, coreRadius = 0, rockRadius = 0; // m; rockRadius = Oberkante Silikatmantel
     double centralGPa = 0, cmbGPa = 0, rockTopGPa = 0;
     double coreDensity = 0, mantleDensity = 0, hydroDensity = 0; // kg/m³ Schichtmittel

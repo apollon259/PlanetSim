@@ -7,7 +7,7 @@
 struct StarTrack {
     double massSun = 1, startAgeGyr = .03;
     std::vector<double> ageGyr, luminositySun, teffK; // ageGyr ab Ende der Akkretion
-    double luminosity(double ageGyr) const;            // in Sonnenleuchtkräften
+    double luminosity(double ageGyr) const;           // in Sonnenleuchtkräften
     double teff(double ageGyr) const;
 };
 StarTrack starTrack(double massSun, double spanGyr);

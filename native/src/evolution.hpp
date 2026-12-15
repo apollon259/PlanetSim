@@ -59,8 +59,7 @@ struct Layer {
 };
 struct Column {
     std::vector<Layer> beds;
-    double uplift = 0, subsidence = 0, eroded = 0, sediment = 0, lava = 0, ejecta = 0, excavation = 0,
-           relaxation = 0;
+    double uplift = 0, subsidence = 0, eroded = 0, sediment = 0, lava = 0, ejecta = 0, excavation = 0, relaxation = 0;
     void lay(Material m, int when, double thickness) {
         if (thickness <= 0)
             return;

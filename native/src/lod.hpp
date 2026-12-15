@@ -5,9 +5,7 @@
 // A complete six-face leaf cover also makes neighbours across cube edges queryable.
 struct Tile {
     int face, level, x, y;
-    bool operator<(const Tile &b) const {
-        return std::tie(face, level, x, y) < std::tie(b.face, b.level, b.x, b.y);
-    }
+    bool operator<(const Tile &b) const { return std::tie(face, level, x, y) < std::tie(b.face, b.level, b.x, b.y); }
     double half() const { return std::ldexp(1., -level); }
     double u() const { return -1 + (2 * x + 1) * half(); }
     double v() const { return -1 + (2 * y + 1) * half(); }

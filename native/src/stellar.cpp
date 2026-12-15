@@ -19,8 +19,7 @@ double sample(const std::vector<double> &t, const std::vector<double> &v, double
         return v.back();
     auto hi = std::upper_bound(t.begin(), t.end(), age) - t.begin();
     double f = (age - t[hi - 1]) / (t[hi] - t[hi - 1]);
-    return logScale ? std::exp(std::log(v[hi - 1]) * (1 - f) + std::log(v[hi]) * f)
-                    : v[hi - 1] * (1 - f) + v[hi] * f;
+    return logScale ? std::exp(std::log(v[hi - 1]) * (1 - f) + std::log(v[hi]) * f) : v[hi - 1] * (1 - f) + v[hi] * f;
 }
 } // namespace
 
@@ -50,8 +49,8 @@ StarTrack starTrack(double massSun, double spanGyr) {
              "dStopTime %.9g\ndOutputTime %.9g\n",
              spanGyr * 1e9, spanGyr * 1e9 / 80);
     // VPLanet liest und schreibt relativ zum Arbeitsordner: Start im temporären Ordner.
-    std::string text = tools::run("vplanet.exe", L"", {{"vpl.in", system}, {"star.in", star}}, "vpl.in",
-                                  "stern.star.forward");
+    std::string text =
+        tools::run("vplanet.exe", L"", {{"vpl.in", system}, {"star.in", star}}, "vpl.in", "stern.star.forward");
     std::istringstream in(text);
     double t, l, teff;
     while (in >> t >> l >> teff)

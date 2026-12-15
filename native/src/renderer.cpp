@@ -7,8 +7,7 @@ static void check(HRESULT hr, const char *where) {
     if (FAILED(hr))
         throw std::runtime_error(std::string(where) + " (HRESULT " + std::to_string((unsigned)hr) + ")");
 }
-template <class T>
-static void uploadBuffer(ID3D11DeviceContext *c, ID3D11Buffer *b, const T *data, size_t n) {
+template <class T> static void uploadBuffer(ID3D11DeviceContext *c, ID3D11Buffer *b, const T *data, size_t n) {
     D3D11_MAPPED_SUBRESOURCE map{};
     check(c->Map(b, 0, D3D11_MAP_WRITE_DISCARD, 0, &map), "Map buffer");
     memcpy(map.pData, data, sizeof(T) * n);
@@ -24,8 +23,8 @@ Renderer::Renderer(HWND window) {
     sc.Windowed = TRUE;
     sc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
     D3D_FEATURE_LEVEL want = D3D_FEATURE_LEVEL_11_0;
-    check(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, &want, 1,
-                                        D3D11_SDK_VERSION, &sc, &swap, &device, nullptr, &ctx),
+    check(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, &want, 1, D3D11_SDK_VERSION, &sc,
+                                        &swap, &device, nullptr, &ctx),
           "Direct3D 11");
     ComPtr<IDXGIDevice> dx;
     device.As(&dx);
@@ -49,10 +48,8 @@ Renderer::Renderer(HWND window) {
     check(device->CreatePixelShader(p->GetBufferPointer(), p->GetBufferSize(), nullptr, &ps), "Terrain PS");
     check(device->CreateVertexShader(sv->GetBufferPointer(), sv->GetBufferSize(), nullptr, &skyVs), "Sky VS");
     check(device->CreatePixelShader(sp->GetBufferPointer(), sp->GetBufferSize(), nullptr, &skyPs), "Sky PS");
-    D3D11_INPUT_ELEMENT_DESC el = {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA,
-                                   0};
-    check(device->CreateInputLayout(&el, 1, v->GetBufferPointer(), v->GetBufferSize(), &layout),
-          "Input layout");
+    D3D11_INPUT_ELEMENT_DESC el = {"POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0};
+    check(device->CreateInputLayout(&el, 1, v->GetBufferPointer(), v->GetBufferSize(), &layout), "Input layout");
     auto buffer = [&](UINT size, UINT bind, const void *initial, UINT structured = 0) {
         D3D11_BUFFER_DESC b{};
         b.ByteWidth = size;
@@ -156,9 +153,8 @@ void Renderer::upload(const Field &f) {
         D3D11_SUBRESOURCE_DATA data{count ? ptr : empty};
         ComPtr<ID3D11Buffer> buf;
         check(device->CreateBuffer(&b, &data, &buf), "Formation buffer");
-        check(
-            device->CreateShaderResourceView(buf.Get(), nullptr, featureViews[slot].ReleaseAndGetAddressOf()),
-            "Formation view");
+        check(device->CreateShaderResourceView(buf.Get(), nullptr, featureViews[slot].ReleaseAndGetAddressOf()),
+              "Formation view");
     };
     structured(0, f.forms.data(), f.forms.size(), sizeof(Formation));
     structured(1, f.regions.data(), f.regions.size(), sizeof(f.regions[0]));
@@ -186,8 +182,7 @@ void Renderer::upload(const Field &f) {
     D3D11_SUBRESOURCE_DATA data{f.noise.data(), Field::N * sizeof(F4), Field::N * Field::N * sizeof(F4)};
     ComPtr<ID3D11Texture3D> tex;
     check(device->CreateTexture3D(&d, &data, &tex), "Rock volume");
-    check(device->CreateShaderResourceView(tex.Get(), nullptr, textures[2].ReleaseAndGetAddressOf()),
-          "Rock view");
+    check(device->CreateShaderResourceView(tex.Get(), nullptr, textures[2].ReleaseAndGetAddressOf()), "Rock view");
     lastAlt = -1;
 }
 void Renderer::draw(const Field *field, const Camera &cam, int x, int y, int vw, int vh, int mode, double sun,
@@ -212,21 +207,18 @@ void Renderer::draw(const Field *field, const Camera &cam, int x, int y, int vw,
     double groundHeight = field->height(n);
     V eye = n * (radius + groundHeight + alt);
     double tanHalf = .445, aspect = double(vw) / vh, nearClip = std::max(.0005, std::min(alt * .009, 10000.));
-    V sunlight =
-        unit(n * .55 + cam.north() * .51 + cam.east() * sin(sun) * .94 + cam.north() * cos(sun) * .48);
+    V sunlight = unit(n * .55 + cam.north() * .51 + cam.east() * sin(sun) * .94 + cam.north() * cos(sun) * .48);
     F4 params[20] = {f4(rt, 1 / (tanHalf * aspect)),
                      f4(up, 1 / tanHalf),
                      f4(fw, field->origin.icySurface(field->cfg.steps) ? 1 : 0),
                      f4(sunlight),
                      {(float)radius, (float)nearClip, (float)mode, (float)vh},
                      {0, 0, (float)vw, (float)alt}};
-    double mapX = (atan2(n.z, n.x) / (2 * pi) + .5) * Field::W - .5,
-           mapY = (asin(n.y) / pi + .5) * (Field::H - 1);
+    double mapX = (atan2(n.z, n.x) / (2 * pi) + .5) * Field::W - .5, mapY = (asin(n.y) / pi + .5) * (Field::H - 1);
     params[6] = f4(n, groundHeight);
     params[7] = f4(cam.east(), cos(cam.lat));
     params[8] = f4({cos(cam.lon), 0, sin(cam.lon)}, sin(cam.lat));
-    params[9] = {(float)floor(mapX), (float)floor(mapY), (float)(mapX - floor(mapX)),
-                 (float)(mapY - floor(mapY))};
+    params[9] = {(float)floor(mapX), (float)floor(mapY), (float)(mapX - floor(mapX)), (float)(mapY - floor(mapY))};
     V centre = n * radius;
     F4 ground, geo;
     field->surface(n, ground, geo);
@@ -247,8 +239,8 @@ void Renderer::draw(const Field *field, const Camera &cam, int x, int y, int vw,
     uploadBuffer(ctx.Get(), frame.Get(), params, 20);
     // Keep approximate cell size in screen pixels stable as the viewport changes.
     double q = std::clamp(quality * 760. / vh * mix(.61, 1., sm(2., 40., alt)), .28, 1.08);
-    if (lastAlt < 0 || abs(lastAlt - alt) > .045 * alt || radius * len(lastN - n) > .047 * alt ||
-        lastR != radius || lastQ != q) {
+    if (lastAlt < 0 || abs(lastAlt - alt) > .045 * alt || radius * len(lastN - n) > .047 * alt || lastR != radius ||
+        lastQ != q) {
         cover.build(n, alt, radius, q);
         lastN = n;
         lastAlt = alt;

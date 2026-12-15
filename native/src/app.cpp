@@ -112,8 +112,7 @@ struct Lab {
         edit.seed = (uint32_t)seed;
         edit.steps = selectedEpoch;
         progress = 0;
-        task = std::async(std::launch::async,
-                          [this, c = edit] { return std::make_shared<Field>(c, &progress); });
+        task = std::async(std::launch::async, [this, c = edit] { return std::make_shared<Field>(c, &progress); });
     }
     void orbit() {
         if (!world)
@@ -143,8 +142,7 @@ struct Lab {
         auto &io = ImGui::GetIO();
         float left = width - side;
         bool over = io.MousePos.x >= 0 && io.MousePos.x < left && io.MousePos.y >= top &&
-                    io.MousePos.y < height - foot && !help &&
-                    !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
+                    io.MousePos.y < height - foot && !help && !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId);
         if (over && io.MouseWheel)
             desiredAlt *= exp(-.30 * io.MouseWheel);
         if (over && ImGui::IsMouseClicked(0))
@@ -176,8 +174,7 @@ struct Lab {
         }
         desiredAlt = std::clamp(desiredAlt, .03, world->cfg.radius * 9);
         cam.alt = exp(mix(log(cam.alt), log(desiredAlt), 1 - exp(-11 * dt)));
-        cam.pitch =
-            std::clamp((1 - sm(.0002, .19, cam.alt / world->cfg.radius)) * 1.22 + cam.tiltBias, 0., 1.53);
+        cam.pitch = std::clamp((1 - sm(.0002, .19, cam.alt / world->cfg.radius)) * 1.22 + cam.tiltBias, 0., 1.53);
     }
     void section(const char *label) {
         ImGui::Spacing();
@@ -215,16 +212,15 @@ struct Lab {
         write(regular, 57, 18, white, "Planetentechnologie");
         write(mono, 233, 21, soft, "/  GEOLOGISCHES LABOR");
         write(mono, width - 255, 21, copper, task.valid() ? "GEOLOGIE WIRD BERECHNET" : r.gpu);
-        dl->AddRectFilled({0, (float)height - foot}, {(float)width, (float)height},
-                          IM_COL32(21, 26, 28, 255));
+        dl->AddRectFilled({0, (float)height - foot}, {(float)width, (float)height}, IM_COL32(21, 26, 28, 255));
         dl->AddLine({0, (float)height - foot}, {(float)width, (float)height - foot}, line);
         write(captionFont, 19, height - foot + 7, soft,
               "Ziehen   Drehen       ·       Mausrad   Höhe       ·       Rechte Maus   Blick       ·       "
               "WASD   Bewegen");
         if (world)
             write(mono, width - side + 18, height - foot + 8, soft,
-                  number(ImGui::GetIO().Framerate, 0) + " FPS   /   LOD " + std::to_string(r.level) +
-                      "   /   " + std::to_string(r.patches) + " Patches");
+                  number(ImGui::GetIO().Framerate, 0) + " FPS   /   LOD " + std::to_string(r.level) + "   /   " +
+                      std::to_string(r.patches) + " Patches");
         if (world) {
             write(captionFont, 24, top + 18, copper,
                   cam.alt > world->cfg.radius * .5 ? "ORBIT"
@@ -233,14 +229,12 @@ struct Lab {
             write(mono, 24, top + 39, white, metric(cam.alt) + " über Grund");
             double x = cam.lon * 180 / pi, y = cam.lat * 180 / pi;
             write(mono, 24, height - foot - 27, soft,
-                  number(abs(y), 3) + (y >= 0 ? "° N" : "° S") + "    " + number(abs(x), 3) +
-                      (x >= 0 ? "° O" : "° W"));
+                  number(abs(y), 3) + (y >= 0 ? "° N" : "° S") + "    " + number(abs(x), 3) + (x >= 0 ? "° O" : "° W"));
             if (vw > 610)
                 write(mono, vw - 155, height - foot - 27, soft, "MASSSTAB   1 : 1");
         } else {
             write(large, 35, top + 43, white, "Planet entsteht");
-            write(mono, 37, top + 86, copper,
-                  "Geologisches Modell   " + std::to_string(progress.load()) + " %");
+            write(mono, 37, top + 86, copper, "Geologisches Modell   " + std::to_string(progress.load()) + " %");
         }
     }
     void analysis() {
@@ -253,13 +247,12 @@ struct Lab {
         F4 t, g;
         f.surface(n, t, g);
         section("ANSICHT");
-        const char *modes[] = {"Gesteinsfarben", "Höhenrelief", "Tektonik und Vulkanismus",
-                               "Abfluss und Sedimente"};
+        const char *modes[] = {"Gesteinsfarben", "Höhenrelief", "Tektonik und Vulkanismus", "Abfluss und Sedimente"};
         ImGui::SetNextItemWidth(-1);
         ImGui::Combo("##ebene", &mode, modes, 4);
-        const char *legends[] = {
-            "Dunkler Basalt bis heller Granitoid", "Tief  ·  Blaugrau     Hoch  ·  Ocker",
-            "Rot  ·  Hebung     Türkis  ·  Dehnung", "Blau  ·  Einzugsgebiet     Ocker  ·  Ablagerung"};
+        const char *legends[] = {"Dunkler Basalt bis heller Granitoid", "Tief  ·  Blaugrau     Hoch  ·  Ocker",
+                                 "Rot  ·  Hebung     Türkis  ·  Dehnung",
+                                 "Blau  ·  Einzugsgebiet     Ocker  ·  Ablagerung"};
         ImGui::TextColored(soft, "%s", legends[mode]);
         ImGui::Spacing();
         ImGui::Separator();
@@ -283,8 +276,7 @@ struct Lab {
         ImGui::Spacing();
         ImGui::Separator();
         section("GELÄNDE ERKUNDEN");
-        const char *sites[] = {"Gebirgshochland", "Vulkanprovinz", "Impaktbecken", "Sedimentbecken",
-                               "Erosionstal"};
+        const char *sites[] = {"Gebirgshochland", "Vulkanprovinz", "Impaktbecken", "Sedimentbecken", "Erosionstal"};
         ImGui::SetNextItemWidth(-1);
         if (ImGui::BeginCombo("##ziel", f.availableSites[site] ? sites[site] : "Kein Ziel gewählt")) {
             for (int j = 0; j < 5; j++)
@@ -402,8 +394,7 @@ struct Lab {
         if (trace.epoch >= 0 && abs(trace.effect) > .02) {
             const char *cause = trace.kind == 0 ? "Einschlag" : trace.kind == 1 ? "Eruption" : "Abflussrinne";
             ImGui::TextWrapped("%s · %s Mrd. J. nach Akkretion. Lokaler Höhenbeitrag heute %s.", cause,
-                               number(f.origin.state[trace.epoch].ageGyr, 2).c_str(),
-                               metric(trace.effect).c_str());
+                               number(f.origin.state[trace.epoch].ageGyr, 2).c_str(), metric(trace.effect).c_str());
             if (trace.kind == 2)
                 row("Abflusswirksame Fläche", number(trace.catchmentKm2) + " km²");
         }
@@ -511,15 +502,13 @@ struct Lab {
                 kind.replace(at, 2, upper);
         std::transform(kind.begin(), kind.end(), kind.begin(),
                        [](unsigned char c) { return c < 128 ? (char)toupper(c) : (char)c; });
-        ImGui::TextColored(copper, "%s  /  %s", kind.c_str(),
-                           world ? std::to_string(world->cfg.seed).c_str() : "...");
+        ImGui::TextColored(copper, "%s  /  %s", kind.c_str(), world ? std::to_string(world->cfg.seed).c_str() : "...");
         ImGui::PopFont();
         ImGui::PushFont(large);
         ImGui::TextUnformatted("Planetenentwicklung");
         ImGui::PopFont();
         if (world) {
-            ImGui::TextColored(soft, "R  %s km     /     %s Mrd. Jahre",
-                               number(world->cfg.radius / 1000).c_str(),
+            ImGui::TextColored(soft, "R  %s km     /     %s Mrd. Jahre", number(world->cfg.radius / 1000).c_str(),
                                number(world->origin.state[world->cfg.steps].ageGyr, 2).c_str());
         }
         ImGui::Spacing();
@@ -607,9 +596,9 @@ static int run(HINSTANCE inst, bool bench, bool uiTest, fs::path report) {
         h = (bench || uiTest) ? 900 : std::clamp(GetSystemMetrics(SM_CYSCREEN) - 135, 630, 950);
     RECT bounds{0, 0, w, h};
     AdjustWindowRect(&bounds, WS_OVERLAPPEDWINDOW, FALSE);
-    HWND hwnd = CreateWindowW(wc.lpszClassName, L"Planetentechnologie — Geologisches Labor",
-                              WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, bounds.right - bounds.left,
-                              bounds.bottom - bounds.top, nullptr, nullptr, inst, nullptr);
+    HWND hwnd = CreateWindowW(wc.lpszClassName, L"Planetentechnologie — Geologisches Labor", WS_OVERLAPPEDWINDOW,
+                              CW_USEDEFAULT, CW_USEDEFAULT, bounds.right - bounds.left, bounds.bottom - bounds.top,
+                              nullptr, nullptr, inst, nullptr);
     if (!hwnd)
         throw std::runtime_error("Fenster konnte nicht geöffnet werden");
     Renderer renderer(hwnd);
@@ -627,8 +616,8 @@ static int run(HINSTANCE inst, bool bench, bool uiTest, fs::path report) {
         std::ofstream map(report / "Atlas.ppm", std::ios::binary);
         map << "P6\n" << Field::W << " " << Field::H << "\n255\n";
         for (auto t : lab.world->terrain) {
-            unsigned char v[3] = {(unsigned char)(sat(t.x / 11000 + .38) * 255),
-                                  (unsigned char)(sat(t.z) * 255), (unsigned char)(sat(t.y) * 255)};
+            unsigned char v[3] = {(unsigned char)(sat(t.x / 11000 + .38) * 255), (unsigned char)(sat(t.z) * 255),
+                                  (unsigned char)(sat(t.y) * 255)};
             map.write((char *)v, 3);
         }
     }
@@ -780,15 +769,13 @@ static int run(HINSTANCE inst, bool bench, bool uiTest, fs::path report) {
             }
             if (sample == 24 && scene >= 6) {
                 unsigned holes = 0;
-                double z =
-                    renderer.depthAt((int)((width - lab.side) / 2), (int)((height + lab.top - lab.foot) / 2),
-                                     (int)(width - lab.side), (int)lab.top, height - (int)lab.foot, holes);
+                double z = renderer.depthAt((int)((width - lab.side) / 2), (int)((height + lab.top - lab.foot) / 2),
+                                            (int)(width - lab.side), (int)lab.top, height - (int)lab.foot, holes);
                 std::ofstream(report / "Tiefenprobe.txt", std::ios::app)
                     << names[scene] << " GPU-Abstand: " << std::max(.0005, lab.cam.alt * .009) / z
                     << " m, offene Pixel: " << holes << "\n";
                 if (holes || abs(std::max(.0005, lab.cam.alt * .009) / z - lab.cam.alt) > .01)
-                    throw std::runtime_error("Tiefen- oder Nahttest fehlgeschlagen: " +
-                                             std::string(names[scene]));
+                    throw std::runtime_error("Tiefen- oder Nahttest fehlgeschlagen: " + std::string(names[scene]));
             }
             if (sample == 24)
                 renderer.capture(report / (std::string(names[scene]) + ".ppm"));
@@ -799,11 +786,11 @@ static int run(HINSTANCE inst, bool bench, bool uiTest, fs::path report) {
                 std::sort(gpu.begin(), gpu.end());
                 std::sort(wall.begin(), wall.end());
                 size_t mid = gpu.size() / 2, p95 = (gpu.size() - 1) * 95 / 100;
-                results << renderer.gpu << "," << width << "x" << height << "," << int(width - lab.side)
-                        << "x" << int(height - lab.top - lab.foot) << "," << names[scene] << ","
-                        << std::setprecision(9) << lab.cam.alt << "," << gpu.size() << "," << gpu[mid] << ","
-                        << gpu[p95] << "," << wall[mid] << "," << wall[p95] << "," << renderer.level << ","
-                        << renderer.patches << "," << renderer.triangles << "," << renderer.spacing << "\n";
+                results << renderer.gpu << "," << width << "x" << height << "," << int(width - lab.side) << "x"
+                        << int(height - lab.top - lab.foot) << "," << names[scene] << "," << std::setprecision(9)
+                        << lab.cam.alt << "," << gpu.size() << "," << gpu[mid] << "," << gpu[p95] << "," << wall[mid]
+                        << "," << wall[p95] << "," << renderer.level << "," << renderer.patches << ","
+                        << renderer.triangles << "," << renderer.spacing << "\n";
                 results.flush();
                 gpu.clear();
                 wall.clear();
@@ -872,10 +859,10 @@ static int run(HINSTANCE inst, bool bench, bool uiTest, fs::path report) {
             ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
             renderer.capture(report / ("Epoche-" + std::to_string(epoch) + ".ppm"));
             const auto &col = lab.world->column(n);
-            track << std::setprecision(10) << c.seed << "," << epoch << ","
-                  << mature->origin.state[epoch].ageGyr << "," << lab.cam.lat * 180 / pi << ","
-                  << lab.cam.lon * 180 / pi << "," << lab.world->height(n) << "," << col.lava << ","
-                  << col.ejecta << "," << col.eroded << "," << col.sediment << "," << col.beds.size() << "\n";
+            track << std::setprecision(10) << c.seed << "," << epoch << "," << mature->origin.state[epoch].ageGyr << ","
+                  << lab.cam.lat * 180 / pi << "," << lab.cam.lon * 180 / pi << "," << lab.world->height(n) << ","
+                  << col.lava << "," << col.ejecta << "," << col.eroded << "," << col.sediment << "," << col.beds.size()
+                  << "\n";
         }
     }
     ImGui_ImplDX11_Shutdown();

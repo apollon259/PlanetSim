@@ -39,9 +39,8 @@ std::atomic<unsigned> counter{0};
 
 fs::path root() { return fs::current_path(); }
 
-std::string run(const std::string &exe, const std::wstring &workdir,
-                const std::map<std::string, std::string> &inputs, const std::string &args,
-                const std::string &result) {
+std::string run(const std::string &exe, const std::wstring &workdir, const std::map<std::string, std::string> &inputs,
+                const std::string &args, const std::string &result) {
     uint64_t h = fnv(revision);
     h = fnv(exe, h);
     h = fnv(args, h);
@@ -59,8 +58,7 @@ std::string run(const std::string &exe, const std::wstring &workdir,
     if (!fs::exists(program))
         throw std::runtime_error("Hilfsprogramm fehlt: tools\\" + exe + " (build.cmd ausführen)");
     auto dir = fs::temp_directory_path() / L"Planetentechnologie" /
-               (std::string(key) + "-" + std::to_string(GetCurrentProcessId()) + "-" +
-                std::to_string(counter++));
+               (std::string(key) + "-" + std::to_string(GetCurrentProcessId()) + "-" + std::to_string(counter++));
     fs::create_directories(dir);
     std::string slashDir = dir.generic_u8string();
     for (auto &[name, text] : inputs)
@@ -68,16 +66,16 @@ std::string run(const std::string &exe, const std::wstring &workdir,
 
     std::wstring cmd = L"\"" + program.wstring() + L"\" " + widen(replaceAll(args, "{DIR}", slashDir));
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
-    HANDLE log = CreateFileW((dir / L"ausgabe.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa,
-                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE log = CreateFileW((dir / L"ausgabe.log").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS,
+                             FILE_ATTRIBUTE_NORMAL, nullptr);
     STARTUPINFOW si{sizeof si};
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdOutput = si.hStdError = log;
     si.hStdInput = nullptr;
     PROCESS_INFORMATION pi{};
     std::wstring cwd = workdir.empty() ? dir.wstring() : (root() / workdir).wstring();
-    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
-                        cwd.c_str(), &si, &pi)) {
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, cwd.c_str(), &si,
+                        &pi)) {
         CloseHandle(log);
         throw std::runtime_error("Start fehlgeschlagen: tools\\" + exe);
     }

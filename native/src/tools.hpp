@@ -13,9 +13,8 @@ namespace tools {
 // `workdir` relativ zum Projektordner, bei leerem `workdir` im temporären
 // Arbeitsordner mit den Eingaben; Platzhalter {DIR} in Eingaben und Argumenten wird durch den
 // temporären Arbeitsordner ersetzt. Wirft bei fehlendem Programm.
-std::string run(const std::string &exe, const std::wstring &workdir,
-                const std::map<std::string, std::string> &inputs, const std::string &args,
-                const std::string &result);
+std::string run(const std::string &exe, const std::wstring &workdir, const std::map<std::string, std::string> &inputs,
+                const std::string &args, const std::string &result);
 // Ordner der Hilfsprogramme und der Fachdaten relativ zum Projektordner.
 std::filesystem::path root();
 } // namespace tools

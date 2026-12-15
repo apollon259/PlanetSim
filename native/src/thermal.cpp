@@ -19,8 +19,7 @@ constexpr double RACRIT = 660, CONVEXPON = 1. / 3;
 constexpr double ACTVISCMAN = 3e5, ACTSHMODMAN = 2e5, STIFFNESS = 1.71e13, SHMODREF = 1e6, VISCREF = 6e7,
                  DYNAMVISCREF = 1.5e9, VISCJUMPMAN = 2.4, VISCJUMPMMAN = 10;
 constexpr double VISCMELTB = 2.5, VISCMELTPHIS = .8, VISCMELTDELTA = 6, VISCMELTGAMMA = 6, VISCMELTXI = 5e-4;
-constexpr double ASOLIDUS = -1.160e-16, BSOLIDUS = 1.708e-9, CSOLIDUS = -9.074e-3, DSOLIDUS = 1.993e4,
-                 DTLIQMAN = 500;
+constexpr double ASOLIDUS = -1.160e-16, BSOLIDUS = 1.708e-9, CSOLIDUS = -9.074e-3, DSOLIDUS = 1.993e4, DTLIQMAN = 500;
 constexpr double DLIND = 7000 * km, TREFLIND = 5451.6, DVLIQDTEMP = 8e17, ERUPTEFF = .1;
 constexpr double ADGRADMAN = .5 / km, DADCORE = 6340 * km, GRUNEISEN = 1.3;
 constexpr double ADJUMPM2UM = .7, ADJUMPM2LM = 1.3, ADJUMPC2CMB = .8, GASCONSTANT = 8.3144621;
@@ -74,8 +73,7 @@ double solidus(const Scaled &s, double depth) {
 }
 double meltFactor(double fmelt) {
     double bigphi = fmelt / VISCMELTPHIS;
-    double bigf = (1 - VISCMELTXI) *
-                  erf(sqrt(pi) / (2 * (1 - VISCMELTXI)) * bigphi * (1 + pow(bigphi, VISCMELTGAMMA)));
+    double bigf = (1 - VISCMELTXI) * erf(sqrt(pi) / (2 * (1 - VISCMELTXI)) * bigphi * (1 + pow(bigphi, VISCMELTGAMMA)));
     bigf = std::min(bigf, 1 - 1e-12);
     return (1 + pow(bigphi, VISCMELTDELTA)) / pow(1 - bigf, VISCMELTB * VISCMELTPHIS);
 }
@@ -157,8 +155,8 @@ Rates rates(const ThermalBody &b, const Scaled &s, ThermalState &st, double t, d
         double k2 = 1.5 / (1 + 9.5 * shmod / s.stiffness);
         double q = dynVisc * n / shmod;
         double imk2 = -(57. / 4) * dynVisc * n / (s.stiffness * (1 + pow(1.5 * q / k2, 2)));
-        st.tidal = -10.5 * imk2 * pow(bigG, 1.5) * pow(b.hostMass, 2.5) * pow(s.R, 5) *
-                   b.eccentricity * b.eccentricity * pow(b.semiMajor, -7.5);
+        st.tidal = -10.5 * imk2 * pow(bigG, 1.5) * pow(b.hostMass, 2.5) * pow(s.R, 5) * b.eccentricity *
+                   b.eccentricity * pow(b.semiMajor, -7.5);
     }
     // Wärmerohr nach Moore & Webb 2013, wenn vulkanischer Wärmetransport die
     // Leitung durch ein starres Lid deutlich übersteigt.
@@ -210,8 +208,8 @@ Rates rates(const ThermalBody &b, const Scaled &s, ThermalState &st, double t, d
     double num = 1 + ad2 * log(st.tCMB / tCen), den = 1 + ad2 * log(tFeCMB / tCen);
     st.ric = s.Rc > 0 && num / den > 0 ? std::min(s.Rc * sqrt(num / den), s.Rc) : 0;
     double dRicDTcmb = st.ric > 0 ? .5 * s.dAd * s.dAd / st.ric / st.tCMB / den : 0;
-    double coreCap = s.Mc * SPECHEATCORE - 4 * pi * st.ric * st.ric * s.rhoIC * ADJUMPC2CMB * dRicDTcmb *
-                                               (SPECLATENTICB + SPECPOWGRAVIC);
+    double coreCap = s.Mc * SPECHEATCORE -
+                     4 * pi * st.ric * st.ric * s.rhoIC * ADJUMPC2CMB * dRicDTcmb * (SPECLATENTICB + SPECPOWGRAVIC);
     double dTCore = s.Mc > 0 ? (-st.hflowCMB + st.radCore) / coreCap : 0;
     st.rayleigh = signU * THERMEXPANMAN * s.gUM * (jumpU + jumpL) * pow(s.D, 3) / (s.kappa * viscU * VISCJUMPMMAN);
     st.surfaceFlux = (st.hflowUMan + st.hflowMelt) / s.areaSurf;

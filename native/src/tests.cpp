@@ -38,8 +38,7 @@ int selfTest(const std::filesystem::path &out) {
     require(crust.density(p + d * .01) > .0099 && crust.density(p - d * .01) < -.0099,
             "Zentimeter beiderseits der Gesteinsoberfläche");
     V centre = p - d * 12;
-    require(crust.excavate(centre, .04) && crust.density(centre) > .0399 &&
-                crust.density(centre + d * .05) < 0,
+    require(crust.excavate(centre, .04) && crust.density(centre) > .0399 && crust.density(centre + d * .05) < 0,
             "Lokaler 4-cm-Hohlraum unter 12 m Deckgebirge");
     require(crust.save(out / "test.ptcut"), "Speichern lokaler Volumenänderungen");
     Crust loaded(a);
@@ -166,14 +165,13 @@ int selfTest(const std::filesystem::path &out) {
             b.eccentricity = ecc;
             return b;
         };
-        std::vector<Reference> refs = {
-              {planet("Mond", 7.342e22, .015, 1e-6, 1, .12, 1e-12, 1700), 1737.4},
-              {planet("Merkur", 3.3011e23, .68, 1e-6, .387, .09, 1e-12, 1900), 2439.7},
-              {planet("Mars", 6.4171e23, .24, 1e-4, 1.524, .25, 2e-7, 2300), 3389.5},
-              {planet("Erde", 5.9722e24, .325, 2.3e-4, 1, .3, 1.2e-6, 3000), 6371.0},
-              {jovian("Io", 8.9319e22, .2, 1e-6, 421700, .0041, .6), 1821.6},
-              {jovian("Europa", 4.7998e22, .14, .08, 671034, .009, .67), 1560.8},
-              {jovian("Ganymed", 1.4819e23, .13, .46, 1070412, .0013, .43), 2634.1}};
+        std::vector<Reference> refs = {{planet("Mond", 7.342e22, .015, 1e-6, 1, .12, 1e-12, 1700), 1737.4},
+                                       {planet("Merkur", 3.3011e23, .68, 1e-6, .387, .09, 1e-12, 1900), 2439.7},
+                                       {planet("Mars", 6.4171e23, .24, 1e-4, 1.524, .25, 2e-7, 2300), 3389.5},
+                                       {planet("Erde", 5.9722e24, .325, 2.3e-4, 1, .3, 1.2e-6, 3000), 6371.0},
+                                       {jovian("Io", 8.9319e22, .2, 1e-6, 421700, .0041, .6), 1821.6},
+                                       {jovian("Europa", 4.7998e22, .14, .08, 671034, .009, .67), 1560.8},
+                                       {jovian("Ganymed", 1.4819e23, .13, .46, 1070412, .0013, .43), 2634.1}};
         std::ofstream log2(out / "Vergleichskoerper.csv");
         log2 << "Koerper,Radius_km,Radius_gemessen_km,Magrathea,Regime_heute,Eisregime,Ozean_km,Eisschale_km,"
                 "Waermestrom_mW,Gezeiten_TW,Zerfall_TW,Manteltemperatur_K\n";
@@ -236,8 +234,7 @@ int selfTest(const std::filesystem::path &out) {
         rmax = std::max(rmax, o.radius);
         mmin = std::min(mmin, o.massKg);
         mmax = std::max(mmax, o.massKg);
-        if (!std::isfinite(o.gravity) ||
-            abs(o.gravity - 6.67430e-11 * o.massKg / (o.radius * o.radius)) > 1e-10 ||
+        if (!std::isfinite(o.gravity) || abs(o.gravity - 6.67430e-11 * o.massKg / (o.radius * o.radius)) > 1e-10 ||
             end.waterKg > o.waterFraction * o.massKg || end.waterKg < 0 || end.mantleK < end.surfaceK ||
             !std::isfinite(end.coreK) || !std::isfinite(end.heatWm2))
             throw std::runtime_error("Unplausible Entwicklung");
@@ -252,11 +249,11 @@ int selfTest(const std::filesystem::path &out) {
         superEarths += o.massKg > 2 * 5.9722e24;
         tidallyHeated += end.tidalW > end.radiogenicW;
         population << seed << "," << o.kindName() << "," << o.starMass << "," << o.orbitAU << ","
-                   << o.massKg / 5.9722e24 << "," << o.radius / 1000 << "," << o.gravity << "," << o.coreFraction
-                   << "," << o.waterFraction << "," << (o.interior.solved ? "ja" : "Ersatz") << "," << o.ageGyr
-                   << "," << end.mantleK << "," << end.coreK << "," << end.heatWm2 * 1000 << ","
-                   << end.tidalW / 1e12 << "," << regimeName(end.regime) << "," << iceRegimeName(end.ice) << ","
-                   << end.oceanKm << "," << end.runoff << "," << end.pressurePa / 1e5 << "\n";
+                   << o.massKg / 5.9722e24 << "," << o.radius / 1000 << "," << o.gravity << "," << o.coreFraction << ","
+                   << o.waterFraction << "," << (o.interior.solved ? "ja" : "Ersatz") << "," << o.ageGyr << ","
+                   << end.mantleK << "," << end.coreK << "," << end.heatWm2 * 1000 << "," << end.tidalW / 1e12 << ","
+                   << regimeName(end.regime) << "," << iceRegimeName(end.ice) << "," << end.oceanKm << "," << end.runoff
+                   << "," << end.pressurePa / 1e5 << "\n";
     }
     require(solved >= 243, "Magrathea löst mindestens 95 % des inneren Aufbaus der Population");
     require(moons > 30 && hydro > 30 && redDwarfs > 60 && superEarths > 20,
@@ -315,8 +312,7 @@ int selfTest(const std::filesystem::path &out) {
                            : ya == yb && ya == 0  ? 2
                            : ya == yb && ya == 16 ? 3
                                                   : -1;
-                edgeOK &=
-                    side >= 0 && abs(xa - xb) + abs(ya - yb) == ((side >= 0 && (mask & (1 << side))) ? 2 : 1);
+                edgeOK &= side >= 0 && abs(xa - xb) + abs(ya - yb) == ((side >= 0 && (mask & (1 << side))) ? 2 : 1);
             } else
                 edgeOK &= count == 2;
         require(edgeOK, "LOD-Stichmuster: geschlossene Fläche, korrekte Randsegmente");
@@ -336,8 +332,7 @@ int selfTest(const std::filesystem::path &out) {
                         balance &= (m & (1 << s)) != 0;
                 }
             }
-            require(balance && abs(surface - 24.) < 1e-9,
-                    "Geschlossene Cube-Sphere und balancierte LOD-Nachbarn");
+            require(balance && abs(surface - 24.) < 1e-9, "Geschlossene Cube-Sphere und balancierte LOD-Nachbarn");
         }
     }
     log << cases << " Prüfungen bestanden.\n";

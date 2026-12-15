@@ -35,8 +35,8 @@ double radiusAt(const Curve &c, double m) {
 }
 // Gegenprobe und Ersatz, falls Magrathea keine Lösung findet: Zeng-Kurven.
 double zengRadius(double rockME, double coreFraction) {
-    static const Curve silicate = readCurve("massradiusmgsio3.txt"),
-                       mixed = readCurve("massradiusEarthlikeRocky.txt"), iron = readCurve("massradiusFe.txt");
+    static const Curve silicate = readCurve("massradiusmgsio3.txt"), mixed = readCurve("massradiusEarthlikeRocky.txt"),
+                       iron = readCurve("massradiusFe.txt");
     double rMix = radiusAt(mixed, rockME);
     return earthRadius * (coreFraction < .325 ? mix(radiusAt(silicate, rockME), rMix, coreFraction / .325)
                                               : mix(rMix, radiusAt(iron, rockME), (coreFraction - .325) / .675));
@@ -102,8 +102,8 @@ BodySpec bodyFromSeed(uint32_t seed) {
     b.coreFraction = coreKg / total * (1 - b.waterFraction);
     b.radioScale = mix(.35, 2.25, rng.next());
     b.gasFraction = pow(10., mix(-9.1, -6.2, rng.next()));
-    b.albedo = b.waterFraction > hydrosphereFraction && location > .9 ? mix(.45, .7, rng.next())
-                                                                      : mix(.08, .3, rng.next());
+    b.albedo =
+        b.waterFraction > hydrosphereFraction && location > .9 ? mix(.45, .7, rng.next()) : mix(.08, .3, rng.next());
     // Akkretionswärme wächst mit der Bindungsenergie: kleine Körper starten kühler.
     double size = sat(log10(b.massKg / earthMass / .01) / 2.);
     b.tMan0 = mix(1650, 3000, size) + 150 * (rng.next() - .5);
@@ -265,8 +265,7 @@ Origin::Origin(const BodySpec &b) : spec(b) {
             s.surfaceIceKg = surfaceK < 273.15 ? water : 0;
             s.pressurePa = pressure;
             // Flüssiges Wasser an der Gesteinsoberfläche senkt die Festigkeit der Lithosphäre.
-            wet = s.runoff > .02 ||
-                  (waterColumn > 100 && surfaceK > 273.15 && surfaceK < 373 && pressure > 611) ||
+            wet = s.runoff > .02 || (waterColumn > 100 && surfaceK > 273.15 && surfaceK < 373 && pressure > 611) ||
                   (hydroMassKg > 0 && thermal.oceanThickness > 0 && highPressureIceM <= 0);
         }
         if (!k)

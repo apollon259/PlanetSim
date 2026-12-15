@@ -23,8 +23,7 @@ struct Plate {
 };
 struct Node {
     V n, warp;
-    double h = 0, base = 0, compression = 0, rift = 0, lava = 0, sed = 0, continent = 0, flow = 0,
-           strainBelt = 0;
+    double h = 0, base = 0, compression = 0, rift = 0, lava = 0, sed = 0, continent = 0, flow = 0, strainBelt = 0;
 };
 struct Feature {
     V n;
@@ -81,8 +80,7 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
     std::vector<Node> nodes(cell(0, B - 1) + 1);
     columns.resize(nodes.size());
     std::vector<std::vector<std::pair<int, double>>> graph(nodes.size());
-    std::vector<float> area(nodes.size()), acc(nodes.size()), runoffArea(nodes.size()),
-        fractions(nodes.size(), 1);
+    std::vector<float> area(nodes.size()), acc(nodes.size()), runoffArea(nodes.size()), fractions(nodes.size(), 1);
     std::vector<ptrdiff_t> order(nodes.size()), src, dst;
     double dlat = pi / (B - 1), dlon = 2 * pi / L;
     for (int y = 0; y < B; ++y) {
@@ -95,15 +93,13 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
             a.warp = unit(a.n + V{gnoise(noiseFn, a.n, 2.1), gnoise(noiseFn, a.n + V{4, 5, 0}, 2.1),
                                   gnoise(noiseFn, a.n + V{1, 2, 7}, 2.1)} *
                                     .104);
-            a.base = 1200 * gnoise(noiseFn, a.n, 2.2) + 680 * gnoise(noiseFn, a.n, 5) +
-                     220 * gnoise(noiseFn, a.n, 12);
+            a.base = 1200 * gnoise(noiseFn, a.n, 2.2) + 680 * gnoise(noiseFn, a.n, 5) + 220 * gnoise(noiseFn, a.n, 12);
             a.base *= reliefScale;
             a.h = a.base;
             a.continent = .25 + .18 * gnoise(noiseFn, a.n, 2);
-            area[i] =
-                (float)(c.radius * c.radius *
-                        (sin(std::min(pi / 2, lat + dlat / 2)) - sin(std::max(-pi / 2, lat - dlat / 2))) * 2 *
-                        pi / count);
+            area[i] = (float)(c.radius * c.radius *
+                              (sin(std::min(pi / 2, lat + dlat / 2)) - sin(std::max(-pi / 2, lat - dlat / 2))) * 2 *
+                              pi / count);
         }
     }
     for (int y = 0; y < B; y++)
@@ -163,8 +159,8 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
             double approach = dot(cross(p.spin - q.spin, a.n), border) * 280;
             double uplift = belt * sat(approach) * tectonic, rift = belt * sat(-approach) * tectonic;
             double composition = mix((p.crust + q.crust) / 2, p.crust, sm(0, .15, distance));
-            a.continent = mix(a.continent, sat(composition + .34 * uplift * wet - .22 * rift),
-                              1 - exp(-dt * (.5 + thermal)));
+            a.continent =
+                mix(a.continent, sat(composition + .34 * uplift * wet - .22 * rift), 1 - exp(-dt * (.5 + thermal)));
             a.strainBelt = mix(a.strainBelt, distance, 1 - exp(-8 * dt));
             a.compression = sat(a.compression * exp(-dt * (.24 + .32 * wet)) + uplift * (1 - exp(-2.2 * dt)));
             a.rift = mix(a.rift, rift, .21);
@@ -191,8 +187,7 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
                 double best = -1e30;
                 for (int trial = 0; trial < 28; trial++) {
                     V candidate = unit(plume + rng.sphere() * (.10 + .35 * tectonic));
-                    double score =
-                        column(candidate).subsidence * .0002 + dot(candidate, plume) + rng.next() * .16;
+                    double score = column(candidate).subsidence * .0002 + dot(candidate, plume) + rng.next() * .16;
                     if (score > best) {
                         best = score;
                         centre = candidate;
@@ -228,8 +223,8 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
                     n.sed *= exp(-flow / 50);
                 } else {
                     double excav = strength * (1 - sm(.46, 1., d));
-                    double blanket = strength * (.34 * exp(-pow((d - .96) / .18, 2)) +
-                                                 .10 * sm(.7, 1., d) * (1 - sm(1., 1.7, d)));
+                    double blanket =
+                        strength * (.34 * exp(-pow((d - .96) / .18, 2)) + .10 * sm(.7, 1., d) * (1 - sm(1., 1.7, d)));
                     n.h += blanket - excav;
                     hist.strip(excav);
                     hist.excavation += excav;
@@ -265,8 +260,8 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
                 }
             }
             ptrdiff_t dims[] = {(ptrdiff_t)nodes.size(), 1};
-            flow_accumulation_edgelist(lavaLoad.data(), src.data(), dst.data(), fractions.data(),
-                                       lavaSources.data(), src.size(), dims);
+            flow_accumulation_edgelist(lavaLoad.data(), src.data(), dst.data(), fractions.data(), lavaSources.data(),
+                                       src.size(), dims);
             double issued = 0, settled = 0;
             for (size_t j = 0; j < nodes.size(); j++) {
                 double volume = lavaLoad[j] * (1. - lavaTransfer[j]);
@@ -311,8 +306,8 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
             runoffArea[j] = float(area[j] * wet * sm(247, 276, localK) * (1 - sm(338, 377, localK)));
         }
         ptrdiff_t dims[] = {(ptrdiff_t)nodes.size(), 1};
-        flow_accumulation_edgelist(acc.data(), src.data(), dst.data(), fractions.data(), runoffArea.data(),
-                                   src.size(), dims);
+        flow_accumulation_edgelist(acc.data(), src.data(), dst.data(), fractions.data(), runoffArea.data(), src.size(),
+                                   dims);
         std::vector<double> delta(nodes.size()), load(nodes.size());
         std::vector<bool> outlet(nodes.size(), true);
         double moved = 0;
@@ -399,11 +394,10 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
                 if (it->material == Material::Ejecta)
                     debris += weight;
             }
-            low[y * L + x] = {(float)n.h, (float)n.compression,
-                              (float)std::max(lava, n.lava * exp(-depth / 50)), (float)sed};
+            low[y * L + x] = {(float)n.h, (float)n.compression, (float)std::max(lava, n.lava * exp(-depth / 50)),
+                              (float)sed};
             belts[y * L + x].x = (float)n.strainBelt;
-            aux[y * L + x] = {(float)n.continent, (float)n.rift, (float)(.28 * debris),
-                              (float)sat(n.flow / 7)};
+            aux[y * L + x] = {(float)n.continent, (float)n.rift, (float)(.28 * debris), (float)sat(n.flow / 7)};
         }
     constexpr int bx = 48, by = 24;
     std::array<std::vector<unsigned>, bx * by> bins;
@@ -446,8 +440,8 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
         if (f.age > c.steps)
             continue;
         int kind = f.volcanic ? 0 : 1;
-        double rank = exp(-abs(log(f.size * c.radius / (f.volcanic ? 75000. : 42000.)))) *
-                      exp(-(c.steps - f.age) * .045);
+        double rank =
+            exp(-abs(log(f.size * c.radius / (f.volcanic ? 75000. : 42000.)))) * exp(-(c.steps - f.age) * .045);
         if (rank > landmarkScore[kind]) {
             landmarkScore[kind] = rank;
             landmarks[kind] = f;
@@ -477,15 +471,14 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
         if (reach.receiver < 0 || reach.depth < 2.)
             continue;
         auto b = reach.receiver;
-        V mid = unit(nodes[a].n + nodes[b].n), along = unit(nodes[b].n - nodes[a].n),
-          across = unit(cross(mid, along));
+        V mid = unit(nodes[a].n + nodes[b].n), along = unit(nodes[b].n - nodes[a].n), across = unit(cross(mid, along));
         double half = len(nodes[b].n - nodes[a].n) * .5;
         if (half * cfg.radius < 2500)
             continue;
         double width = reach.width, depth = reach.depth;
         F4 p = f4(mid, half);
-        forms.push_back({p, f4(mid - V{p.x, p.y, p.z}, depth), f4(along, width / (half * cfg.radius)),
-                         f4(across, 4 + rng.next())});
+        forms.push_back(
+            {p, f4(mid - V{p.x, p.y, p.z}, depth), f4(along, width / (half * cfg.radius)), f4(across, 4 + rng.next())});
         records.push_back({reach.lastActive, reach.areaKm2});
         registerForm(mid, half + 6 * width / cfg.radius);
         double score = depth * (.8 + nodes[a].compression);
@@ -547,8 +540,7 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
     for (int z = 0; z < N; z++)
         for (int y = 0; y < N; y++)
             for (int x = 0; x < N; x++)
-                noise[id(x, y, z)] = {scalar[id(x, y, z)],
-                                      (scalar[id(x + 1, y, z)] - scalar[id(x - 1, y, z)]) * N / 2,
+                noise[id(x, y, z)] = {scalar[id(x, y, z)], (scalar[id(x + 1, y, z)] - scalar[id(x - 1, y, z)]) * N / 2,
                                       (scalar[id(x, y + 1, z)] - scalar[id(x, y - 1, z)]) * N / 2,
                                       (scalar[id(x, y, z + 1)] - scalar[id(x, y, z - 1)]) * N / 2};
     minimum = 1e8;
@@ -575,8 +567,7 @@ Field::Field(Config c, std::atomic<int> *progress) : cfg(c), origin(c.seed) {
             siteAltitude[1 + k] = landmarks[k].size * c.radius * (k == 0 ? 4.7 : 3.85);
         }
     availableSites[0] = c.steps > 0;
-    availableSites[3] =
-        std::any_of(columns.begin(), columns.end(), [](auto &col) { return col.sediment > 1; });
+    availableSites[3] = std::any_of(columns.begin(), columns.end(), [](auto &col) { return col.sediment > 1; });
     availableSites[4] = hasValleys;
     buildSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     if (progress)
@@ -615,8 +606,7 @@ void Field::surface(V n, F4 &t, F4 &g, Evidence *evidence) const {
         };
         V w = ((n - V{f.centre.x, f.centre.y, f.centre.z}) - V{f.low.x, f.low.y, f.low.z}) / f.centre.w;
         if (f.axisV.w >= 4) {
-            double x = dot(w, {f.axisU.x, f.axisU.y, f.axisU.z}),
-                   y = dot(w, {f.axisV.x, f.axisV.y, f.axisV.z});
+            double x = dot(w, {f.axisU.x, f.axisU.y, f.axisU.z}), y = dot(w, {f.axisV.x, f.axisV.y, f.axisV.z});
             double width = f.axisU.w;
             if (abs(x) > 1 + 3.5 * width || abs(y) > 3.8 * width)
                 continue;
@@ -636,18 +626,17 @@ void Field::surface(V n, F4 &t, F4 &g, Evidence *evidence) const {
         double shape = d * (1 + .044 * sin(x * 5.2 + y * 2.7 + phase) + .022 * sin(y * 11 - x * 3 + phase));
         float before = t.x;
         if (f.axisV.w >= 2) {
-            t.x += (float)(f.low.w * pow(std::max(0., 1 - shape / 1.65), 2.6) *
-                           (1 - .83 * exp(-shape * shape / .015)));
+            t.x += (float)(f.low.w * pow(std::max(0., 1 - shape / 1.65), 2.6) * (1 - .83 * exp(-shape * shape / .015)));
             t.z = std::max(t.z, (float)(f.axisU.w * sm(1.65, 0., shape) * (.84 + .11 * sin(x * 6 + y * 3))));
         } else {
             double rim = exp(-pow((shape - .96) / .105, 2));
-            double floor = -.57 * (1 - sm(.48, 1., shape)) +
-                           .19 * exp(-shape * shape / .042) * (f.centre.w * cfg.radius > 34000);
+            double floor =
+                -.57 * (1 - sm(.48, 1., shape)) + .19 * exp(-shape * shape / .042) * (f.centre.w * cfg.radius > 34000);
             double ejecta = .075 * exp(-std::max(0., shape - 1.) * 5) * sm(1.8, 1., d);
             t.x += (float)(f.low.w * f.axisU.w * (.28 * rim + floor + ejecta));
             double rays = .5 + .5 * sin(9 * x + 5 * y + phase) * sin(11 * y - 3 * x);
-            double contrast = .24 * (1 - sm(.6, .95, shape)) + .40 * rim +
-                              (.11 + .13 * rays) * sm(1.7, 1., d) * sm(.78, 1., d);
+            double contrast =
+                .24 * (1 - sm(.6, .95, shape)) + .40 * rim + (.11 + .13 * rays) * sm(1.7, 1., d) * sm(.78, 1., d);
             g.z = std::max(g.z, (float)(f.axisU.w * contrast));
         }
         record(f.axisV.w >= 2 ? 1 : 0, t.x - before);
@@ -671,8 +660,7 @@ double Field::clasts(V n, F4 t) const {
             q.z - z - .38 - .24 * ((v >> 16) & 255) / 255.};
         double size = .18 + .17 * (v >> 24) / 255.;
         double shape =
-            std::max({abs(d.x) * 1.1, abs(d.y) * .9, abs(d.z), .66 * (abs(d.x) + abs(d.y) + abs(d.z))}) /
-            size;
+            std::max({abs(d.x) * 1.1, abs(d.y) * .9, abs(d.z), .66 * (abs(d.x) + abs(d.y) + abs(d.z))}) / size;
         double abundance = (.16 + .84 * sat(t.y + t.z)) * (1 - .82 * t.w);
         h += cellSize * .16 * abundance * (1 - sm(.38, 1., shape));
     }
@@ -736,8 +724,7 @@ bool Crust::excavate(V p, double r) {
     }
     double extent = r + 32;
     auto bounds = [&](double v) {
-        return std::pair<int64_t, int64_t>{(int64_t)floor((v - extent) / 256),
-                                           (int64_t)floor((v + extent) / 256)};
+        return std::pair<int64_t, int64_t>{(int64_t)floor((v - extent) / 256), (int64_t)floor((v + extent) / 256)};
     };
     auto [x0, x1] = bounds(p.x);
     auto [y0, y1] = bounds(p.y);
@@ -758,8 +745,7 @@ double Crust::density(V p) const {
     for (auto i : wideEdits)
         apply(i);
     if (d < 1e12) {
-        auto it =
-            chunks.find({(int64_t)floor(p.x / 256), (int64_t)floor(p.y / 256), (int64_t)floor(p.z / 256)});
+        auto it = chunks.find({(int64_t)floor(p.x / 256), (int64_t)floor(p.y / 256), (int64_t)floor(p.z / 256)});
         if (it != chunks.end())
             for (auto i : it->second)
                 apply(i);
@@ -772,8 +758,8 @@ bool Crust::save(const std::filesystem::path &path) const {
     std::ofstream f(temp);
     if (!f)
         return false;
-    f << std::setprecision(17) << "PTCUT3 " << world.cfg.seed << ' ' << world.cfg.steps << ' '
-      << world.cfg.radius << ' ' << edits.size() << '\n';
+    f << std::setprecision(17) << "PTCUT3 " << world.cfg.seed << ' ' << world.cfg.steps << ' ' << world.cfg.radius
+      << ' ' << edits.size() << '\n';
     for (auto &e : edits)
         f << e.centre.x << ' ' << e.centre.y << ' ' << e.centre.z << ' ' << e.radius << '\n';
     f.close();
