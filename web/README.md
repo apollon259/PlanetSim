@@ -1,5 +1,7 @@
 # PlanetSim für WebGL2
 
+[Weg durch die Web-Quellen](src/) · [Architektur](../docs/architektur.md)
+
 Forge3D verwaltet Szene, Auswahl und Inspektoren. Der eingebettete Viewer berechnet und zeichnet die ausgewählte Welt. Beide laufen in eigenen Dokumenten. Die Reihenfolge der Skripte ergibt sich aus den Vorlagen für [Forge3D](src/forge/index.html.in) und [Viewer](src/viewer/index.html.in).
 
 ## Lokaler Build

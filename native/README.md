@@ -1,5 +1,7 @@
 # Planetentechnologie
 
+[Weg durch den C++-Code](src/) · [Architektur](../docs/architektur.md)
+
 [Zum Build](#build) · [Modellgrenzen](#modellgrenzen-und-skalierung) · [Quellen](QUELLEN.md)
 
 Nach dem Build startet `Planetentechnologie.exe` im Projektordner. Der Generator nimmt einen Seed entgegen und erzeugt daraus einen Körper in seinem System: einen Gesteinsplaneten, eine Supererde, eine Wasser- und Eiswelt oder einen Mond eines Gasriesen, um einen Stern von 0,08 bis 1,35 Sonnenmassen. Magrathea berechnet den inneren Aufbau, VPLanet die Leuchtkraft des Sterns. Die Wärmegeschichte von Kern und Mantel bestimmt in jedem Zeitschritt das Tektonik-Regime. Anschließend entwickelt sich die Oberfläche unter dieser Geschichte. Die Windows-x64-Anwendung arbeitet offline. Sie lädt den HLSL-Shader, die Zustandstabellen und die Masse-Radius-Tabellen aus dem Projektordner und startet die Fachprogramme aus `tools`.

@@ -1,40 +1,39 @@
 # PlanetSim
 
-**PlanetSim ist eine Engine in Entwicklung, die Planeten, Monde und Sterne prozedural erzeugt, ihre Entwicklung simuliert und sie in Echtzeit darstellt.** Sie soll als wiederverwendbare technische Grundlage für Weltraumspiele und interaktive Simulationen dienen.
+**PlanetSim ist eine Simulationsengine für Planeten, Monde und Sterne.** Aus einem Satz von Ausgangsbedingungen erzeugt sie individuelle Himmelskörper, berechnet ihre Entwicklung und macht sie in einer frei navigierbaren 3D-Ansicht untersuchbar.
 
-[Architektur](docs/architektur.md) · [Entwicklungsgeschichte](docs/entwicklung.md) · [Modellvergleiche](docs/vergleich.md) · [Build und Tests](CONTRIBUTING.md)
+[Architektur](docs/architektur.md) · [Entwicklungsgeschichte](docs/entwicklung.md) · [Modellvergleiche](docs/vergleich.md) · [Tests](CONTRIBUTING.md)
 
-## Was die Engine leisten soll
+## Warum ich PlanetSim entwickle
 
-Ein Flug aus dem Orbit bis zur Oberfläche soll eine zusammenhängende Welt zeigen. Aus der Ferne sind Kontinente, Gebirge und Wettersysteme erkennbar. Beim Anflug werden Täler und einzelne Wolken sichtbar. Am Boden soll die Engine für denselben Ort Auskunft über Höhe, Gestein, Schichtfolge und Wetter geben können.
+Mich interessiert, wie aus wenigen Ausgangsbedingungen eine Welt mit einer eigenen Geschichte entsteht. Zwei Planeten können heute eine ähnliche Masse haben und trotzdem ganz unterschiedliche Oberflächen besitzen. Welche Rolle spielen dabei ihr innerer Aufbau, ihre Wärmegeschichte und die Energie, die sie von ihrem Stern erhalten?
 
-Die zentrale Idee ist, dass **Simulation, Darstellung und spätere Spielsysteme dieselben Daten nutzen**. Wenn ein Vulkan eine Region verändert, soll die Lava im Gelände sichtbar sein, als Ablagerung im Untergrund erhalten bleiben und sich von einer Anwendung über die Engine abfragen lassen.
+Mit PlanetSim möchte ich solchen Zusammenhängen vom Orbit bis hinunter zu einem einzelnen Ort nachgehen. Was ich in der 3D-Ansicht sehe, soll sich anhand der berechneten Zustände erklären lassen. Wenn ich die Kamera bewege, ändert sich die Perspektive. Wenn ich die Simulationszeit vorstelle, kann sich die Welt selbst verändern.
 
-## Wie eine Welt entsteht
+## Wie die Systeme zusammenspielen
 
-**Ausgangsbedingungen.** Ein Seed macht eine Welt innerhalb eines Modellstands reproduzierbar. Masse, Zusammensetzung, Alter, Umlaufbahn und Zentralstern bestimmen die Bedingungen, unter denen sie sich entwickelt. So können zwei Gesteinsplaneten derselben Klasse sehr unterschiedliche Landschaften und Atmosphären besitzen.
+| Frage | Weg durch die Simulation |
+| --- | --- |
+| Wie verändert sich die Kruste eines Planeten? | Aus Masse und Zusammensetzung ergibt sich der [innere Aufbau](native/src/interior.cpp). Die [Wärmeentwicklung](native/src/thermal.cpp) beeinflusst die Beweglichkeit der Kruste und den Vulkanismus. Das [Geländemodell](native/src/planet.cpp) erfasst Hebung, Abtragung und Ablagerungen. |
+| Wo entstehen Wolken und wie bewegen sie sich? | Das [Wettermodell](web/src/weather/simulation.js) berechnet Feuchtigkeit, Wind und Kondensat. Der [Renderer](web/src/weather/atmosphere.js) rekonstruiert daraus ein Volumen. Im [Wolkenlabor](web/src/weather/lab.js) lässt sich dasselbe Wetterfeld bei angehaltener Zeit aus verschiedenen Höhen untersuchen. |
+| Warum unterscheiden sich zwei Sterne derselben Klasse? | [Masse, Alter und chemische Zusammensetzung](web/src/stars/physics.js) bestimmen das Sternprofil mit. [Magnetisch aktive Regionen](web/src/stars/magnetism.js) und [Plasmaströmungen](web/src/stars/weather.js) entwickeln sich mit der Simulationszeit. |
 
-**Wechselwirkungen.** Im nativen Modell beeinflusst die Wärmegeschichte des Mantels die Beweglichkeit der Kruste und den Vulkanismus. In der Web-Anwendung bestimmen unter anderem Temperatur, Druck und Feuchtigkeit, wo Wolken entstehen. Wind transportiert das Kondensat, aus dem der Renderer das sichtbare Volumen berechnet.
+## Entwicklungsstand
 
-**Zeit und Maßstab.** Sternaktivität und Wetter verändern sich mit der Simulationszeit. Die geologische Entwicklung lässt sich über einzelne Epochen verfolgen. Beim Zoomen verfeinert der Renderer das Gelände in Kameranähe. Damit können langsame Prozesse und schnelle Kamerabewegungen mit unterschiedlichen Zeitschritten arbeiten.
+Die Engine entsteht in zwei lauffähigen Anwendungen. Sie haben eigene Datenmodelle und Entwicklungswerkzeuge. Die Zusammenführung beider Ansätze ist noch offen.
 
-## Was heute im Repository steckt
+### [Native Planetentechnologie](native/) · C++17 und Direct3D 11
 
-PlanetSim wird in zwei eigenständig ausführbaren Anwendungen entwickelt. Sie haben unterschiedliche Schwerpunkte und jeweils ein eigenes Datenmodell. Die Zusammenführung zu einer gemeinsamen Engine steht noch aus.
+Der Schwerpunkt liegt auf der Entstehung und geologischen Entwicklung von Gesteinsplaneten, Supererden, Wasser- und Eiswelten sowie Monden. Eine Zeitleiste erlaubt es, dieselbe Region in verschiedenen Epochen zu untersuchen und die erhaltenen Gesteinsschichten abzufragen.
 
-| Entwicklungsbereich | Heutiger Funktionsumfang | Technik |
-| --- | --- | --- |
-| [Native Planetentechnologie](native/) | Gesteinsplaneten, Supererden, Wasser- und Eiswelten sowie Monde. Berechnet Innenaufbau, Wärmehaushalt, geologische Entwicklung und lokale Schichtfolgen. | C++17, Direct3D 11, HLSL |
-| [PlanetSim und Forge3D](web/) | Planetengenerator, 3D-Editor, Gelände, Atmosphäre, Wetter und volumetrische Wolken. Inspektoren und Wolkenlabor machen Modellzustände direkt untersuchbar. | JavaScript, Web Worker, Three.js, WebGL2, GLSL |
-| [GasPlanetSim](web/src/gas/) | Berechnet die obere Atmosphäre von Gasplaneten mit Druckprofilen, Kondensation und Jetstreams. | JavaScript, WebGL2 |
-| [StarSim](web/src/stars/) | Modelliert Hauptreihensterne der Klassen O bis M mit Rotation, Magnetfeldern, zeitabhängigen aktiven Regionen und dreidimensionalen Plasmaströmen. | JavaScript, GLSL |
+[Quellcode erkunden](native/src/) · [Unter Windows bauen](native/README.md#build) · [Fachprogramme und Datenquellen](native/QUELLEN.md)
 
-GasPlanetSim und StarSim sind Teil der Web-Anwendung. Ein gemeinsames Speicherformat für Web und C++ gibt es bislang nicht.
+### [PlanetSim und Forge3D](web/) · JavaScript und WebGL2
 
-## Entwicklung und Überprüfung
+Der Editor verbindet den Planetengenerator mit dem 3D-Viewer und seinen Inspektoren. Zu dieser Anwendung gehören auch [GasPlanetSim](web/src/gas/), [StarSim](web/src/stars/) und das [Wolkenlabor](web/src/weather/).
 
-PlanetSim verwendet vereinfachte physikalische Modelle. Wie gut sie bestimmte Größen wiedergeben, lässt sich an [Vergleichsrechnungen für sieben Himmelskörper](docs/vergleich.md) und am [Abgleich der Wärmegeschichte mit VPLanet](native/reference/THERMINT-Vergleich.csv) nachvollziehen.
+[Quellcode erkunden](web/src/) · [Lokal bauen](web/README.md#lokaler-build) · [Browserprüfungen](web/README.md#tests)
 
-- [Native Anwendung bauen](native/README.md#build) · [Wissenschaftliche Modelle und Datenquellen](native/QUELLEN.md)
-- [Web-Anwendung bauen](web/README.md#lokaler-build) · [Wetter und Wolken prüfen](web/README.md#tests)
-- [Offene technische Fragen](docs/entwicklung.md#offene-fragen) · [Gemeinsamer Prüflauf](CONTRIBUTING.md#gemeinsamer-prüflauf)
+## Wie belastbar sind die Ergebnisse?
+
+PlanetSim verwendet vereinfachte physikalische Modelle. Für den Innenaufbau vergleichen die Tests die berechneten Radien mit den Messwerten von sieben Himmelskörpern. Für die Wärmegeschichte der Erde dient VPLanet als unabhängiger Rechenlauf mit verwandten Modellannahmen. Die [Ergebnisse und ihre Grenzen](docs/vergleich.md) sowie [offene Entwicklungsfragen](docs/entwicklung.md#offene-fragen) sind dokumentiert.
