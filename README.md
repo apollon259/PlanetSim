@@ -1,39 +1,30 @@
 # PlanetSim
 
-**PlanetSim ist eine Simulationsengine für Planeten, Monde und Sterne.** Aus einem Satz von Ausgangsbedingungen erzeugt sie individuelle Himmelskörper, berechnet ihre Entwicklung und macht sie in einer frei navigierbaren 3D-Ansicht untersuchbar.
+PlanetSim ist eine **Simulationsengine für Planeten, Monde und Sterne**. Sie verbindet prozedurale Generierung, zeitabhängige physikalische Modelle und interaktive 3D-Darstellung vom Orbit bis zur Oberfläche.
 
-[Architektur](docs/architektur.md) · [Entwicklungsgeschichte](docs/entwicklung.md) · [Modellvergleiche](docs/vergleich.md) · [Tests](CONTRIBUTING.md)
+[Architektur](docs/architektur.md) · [Entwicklungsstand](docs/entwicklung.md) · [Modellvergleiche](docs/vergleich.md) · [Tests](CONTRIBUTING.md#gemeinsamer-prüflauf)
 
-## Warum ich PlanetSim entwickle
+## Komponenten
 
-Mich interessiert, wie aus wenigen Ausgangsbedingungen eine Welt mit einer eigenen Geschichte entsteht. Zwei Planeten können heute eine ähnliche Masse haben und trotzdem ganz unterschiedliche Oberflächen besitzen. Welche Rolle spielen dabei ihr innerer Aufbau, ihre Wärmegeschichte und die Energie, die sie von ihrem Stern erhalten?
+Das Repository enthält zwei eigenständig ausführbare Anwendungen. Beide verwenden eigene Datenmodelle. Ein gemeinsames Speicherformat gibt es derzeit nicht.
 
-Mit PlanetSim möchte ich solchen Zusammenhängen vom Orbit bis hinunter zu einem einzelnen Ort nachgehen. Was ich in der 3D-Ansicht sehe, soll sich anhand der berechneten Zustände erklären lassen. Wenn ich die Kamera bewege, ändert sich die Perspektive. Wenn ich die Simulationszeit vorstelle, kann sich die Welt selbst verändern.
+| Anwendung | Schwerpunkt | Technologie |
+| --- | --- | --- |
+| [PlanetSim Native](native/) | Innerer Aufbau, Wärmehaushalt und geologische Entwicklung von Planeten und Monden | C++17, Direct3D 11, HLSL |
+| [PlanetSim Web und Forge3D](web/) | Planetengenerator, 3D-Editor, Gelände, Atmosphäre, Gasplaneten und Sterne | JavaScript, Web Worker, Three.js, WebGL2, GLSL |
 
-## Wie die Systeme zusammenspielen
+## Simulationsmodelle
 
-| Frage | Weg durch die Simulation |
-| --- | --- |
-| Wie verändert sich die Kruste eines Planeten? | Aus Masse und Zusammensetzung ergibt sich der [innere Aufbau](native/src/interior.cpp). Die [Wärmeentwicklung](native/src/thermal.cpp) beeinflusst die Beweglichkeit der Kruste und den Vulkanismus. Das [Geländemodell](native/src/planet.cpp) erfasst Hebung, Abtragung und Ablagerungen. |
-| Wo entstehen Wolken und wie bewegen sie sich? | Das [Wettermodell](web/src/weather/simulation.js) berechnet Feuchtigkeit, Wind und Kondensat. Der [Renderer](web/src/weather/atmosphere.js) rekonstruiert daraus ein Volumen. Im [Wolkenlabor](web/src/weather/lab.js) lässt sich dasselbe Wetterfeld bei angehaltener Zeit aus verschiedenen Höhen untersuchen. |
-| Warum unterscheiden sich zwei Sterne derselben Klasse? | [Masse, Alter und chemische Zusammensetzung](web/src/stars/physics.js) bestimmen das Sternprofil mit. [Magnetisch aktive Regionen](web/src/stars/magnetism.js) und [Plasmaströmungen](web/src/stars/weather.js) entwickeln sich mit der Simulationszeit. |
+- **[Geologie](native/src/)** — Masse und Zusammensetzung bestimmen den inneren Aufbau. Die Wärmeentwicklung von Kern und Mantel beeinflusst Tektonik und Vulkanismus. Das Geländemodell erfasst Hebung, Abtragung und Ablagerungen über mehrere Epochen.
+- **[Atmosphäre und Wetter](web/src/weather/)** — Das Wettermodell berechnet Wind, Feuchtigkeit und Kondensat. Der Renderer erzeugt daraus volumetrische Wolken. Im Wolkenlabor lassen sich Dichte und Lichtstreuung bei festgehaltenem Wetterzustand untersuchen.
+- **[GasPlanetSim](web/src/gas/)** — Die Simulation der oberen Atmosphäre von Gasplaneten umfasst vertikale Druck- und Temperaturprofile, Kondensation und Jetstreams.
+- **[StarSim](web/src/stars/)** — Das Sternmodell umfasst die Hauptreihenklassen O bis M. Es berechnet Sternprofile und verfolgt die Entwicklung magnetisch aktiver Regionen und Plasmaströmungen.
 
-## Entwicklungsstand
+## Build und Tests
 
-Die Engine entsteht in zwei lauffähigen Anwendungen. Sie haben eigene Datenmodelle und Entwicklungswerkzeuge. Die Zusammenführung beider Ansätze ist noch offen.
+| | Voraussetzungen | Anleitung |
+| --- | --- | --- |
+| Native | Windows x64, Visual Studio 2022 mit C++-Werkzeugen, Windows SDK, Python 3.12+ | [Build](native/README.md#build) · [Selbsttests](native/README.md#prüfungen-selbst-wiederholen) |
+| Web | Python 3.9+, Browser mit WebGL2 | [Build](web/README.md#lokaler-build) · [Modell- und Browsertests](web/README.md#tests) |
 
-### [Native Planetentechnologie](native/) · C++17 und Direct3D 11
-
-Der Schwerpunkt liegt auf der Entstehung und geologischen Entwicklung von Gesteinsplaneten, Supererden, Wasser- und Eiswelten sowie Monden. Eine Zeitleiste erlaubt es, dieselbe Region in verschiedenen Epochen zu untersuchen und die erhaltenen Gesteinsschichten abzufragen.
-
-[Quellcode erkunden](native/src/) · [Unter Windows bauen](native/README.md#build) · [Fachprogramme und Datenquellen](native/QUELLEN.md)
-
-### [PlanetSim und Forge3D](web/) · JavaScript und WebGL2
-
-Der Editor verbindet den Planetengenerator mit dem 3D-Viewer und seinen Inspektoren. Zu dieser Anwendung gehören auch [GasPlanetSim](web/src/gas/), [StarSim](web/src/stars/) und das [Wolkenlabor](web/src/weather/).
-
-[Quellcode erkunden](web/src/) · [Lokal bauen](web/README.md#lokaler-build) · [Browserprüfungen](web/README.md#tests)
-
-## Wie belastbar sind die Ergebnisse?
-
-PlanetSim verwendet vereinfachte physikalische Modelle. Für den Innenaufbau vergleichen die Tests die berechneten Radien mit den Messwerten von sieben Himmelskörpern. Für die Wärmegeschichte der Erde dient VPLanet als unabhängiger Rechenlauf mit verwandten Modellannahmen. Die [Ergebnisse und ihre Grenzen](docs/vergleich.md) sowie [offene Entwicklungsfragen](docs/entwicklung.md#offene-fragen) sind dokumentiert.
+Der [gemeinsame Prüflauf](CONTRIBUTING.md#gemeinsamer-prüflauf) baut beide Anwendungen unter Windows und prüft ihre Referenzwerte. Die [Modellvergleiche](docs/vergleich.md) dokumentieren unter anderem die Radien von sieben Himmelskörpern und den Abgleich der Wärmegeschichte der Erde mit VPLanet.
