@@ -1,4 +1,4 @@
-# PlanetSim
+# Planet & Space Simulation
 
 **Simulationsengine für Planeten, Monde und Sterne**
 
