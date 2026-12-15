@@ -1,0 +1,4 @@
+__pycache__/
+node_modules/
+work/star_time_viewer.html
+outputs/Wolkenvergleich_*.png
