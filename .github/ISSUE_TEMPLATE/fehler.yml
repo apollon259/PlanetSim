@@ -1,0 +1,44 @@
+name: Fehlerbericht
+description: Ein beobachtetes Verhalten reproduzierbar festhalten
+title: "[Fehler] "
+labels: [bug]
+body:
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Anwendung
+      options:
+        - PlanetSim Native
+        - PlanetSim Web und Forge3D
+        - Wolkenlabor
+        - StarSim
+        - GasPlanetSim
+        - Build und Tests
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit und Umgebung
+      description: Betriebssystem, Browser oder Compiler, bei Grafikfehlern auch GPU und Treiber
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Reproduzieren
+      description: Wenn verfügbar Seed, Profil, Koordinaten, Kamerahöhe und Simulationszeit angeben.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Beobachtetes und erwartetes Ergebnis
+      description: Bei Messwerten Einheiten und Bezugspunkt mit angeben.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Protokoll oder Vergleich
+      description: Persönliche Daten und lokale Pfade vor dem Hochladen entfernen.

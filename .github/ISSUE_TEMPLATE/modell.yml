@@ -1,0 +1,20 @@
+name: Technische Änderung
+description: Modelländerung, Architekturentscheidung oder Untersuchung vorschlagen
+body:
+  - type: textarea
+    attributes:
+      label: Ausgangslage und betroffene Komponenten
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Vorgeschlagene Änderung
+      description: Annahmen, Datenquellen und Auswirkungen auf bestehende Profile angeben.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Prüfkriterien
+      description: Referenzkörper, Messgrößen, Toleranzen oder reproduzierbare Bedienfolge.
+    validations:
+      required: true

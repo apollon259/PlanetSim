@@ -1,6 +1,7 @@
 name: PlanetSim
 
 on:
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -25,7 +26,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: python tools/repository.py
       - run: python tools/check.py --target web
+        if: github.event_name == 'pull_request'
+      - run: python tools/check.py --target web --browser
+        if: github.event_name == 'workflow_dispatch'
 
   native:
     name: C++ build and model checks
@@ -38,4 +45,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Build native application
+        if: github.event_name == 'pull_request'
+        working-directory: native
+        run: |
+          python prepare.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\build.cmd
       - run: python tools/check.py --target native
+        if: github.event_name == 'workflow_dispatch'
