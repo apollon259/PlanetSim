@@ -1,0 +1,8 @@
+Koerper,Radius_km,Radius_gemessen_km,Magrathea,Regime_heute,Eisregime,Ozean_km,Eisschale_km,Waermestrom_mW,Gezeiten_TW,Zerfall_TW,Manteltemperatur_K
+Mond,1744.87,1737.4,ja,Starre Kruste,Keine Eisschale,0,0,6.82512,1.41638e-12,0.25973,2399.51
+Merkur,2378.06,2439.7,ja,Starre Kruste,Keine Eisschale,0,0,14.3758,1.05614e-08,0.727214,2487.84
+Mars,3328.33,3389.5,ja,Starre Kruste,Keine Eisschale,0,0,15.9097,2.87276e-12,1.98033,2509.12
+Erde,6275.96,6371,ja,Mobile Platten,Keine Eisschale,0,0,64.8566,1.98088e-09,17.4115,2249.87
+Io,1784.33,1821.6,ja,Wärmerohr-Vulkanismus,Keine Eisschale,0,0,248.559,9.66109,0.28281,2635.28
+Europa,1562.64,1560.8,ja,Mobile Platten,Konvektive Eisschale über Ozean,80.3152,53.0224,13.902,0.00229029,0.144056,1962.26
+Ganymed,2596.77,2634.1,ja,Starre Kruste,Konvektive Eisschale über Ozean,185.619,158.991,7.95277,0.00174628,0.246832,2402.82
