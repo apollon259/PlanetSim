@@ -1,27 +1,34 @@
 # PlanetSim
 
-**Interaktive Planetensimulation · privates Entwicklungsprojekt**
+PlanetSim untersucht, wie aus den Ausgangsbedingungen eines Himmelskörpers eine Landschaft entsteht. Wie verändert sich das Relief, wenn der Mantel abkühlt? Was bleibt von einem Lavastrom nach einem späteren Einschlag übrig? Wie lässt sich derselbe Ort vom Orbit bis knapp über dem Boden darstellen?
 
-Mit PlanetSim entwickle ich eine Anwendung, in der ich eigene Planeten erzeugen und vom Orbit bis zur Oberfläche erkunden kann. Mich interessiert, wie prozedurale Geometrie, Simulation und Darstellung zusammenspielen und wie sich Fehler an ihren Schnittstellen reproduzieren lassen.
+[Entwicklungsgeschichte](docs/entwicklung.md) · [Architektur](docs/architektur.md) · [Modellvergleiche](docs/vergleich.md)
 
-**[Browserfassung herunterladen](https://raw.githubusercontent.com/apollon259/PlanetSim/main/outputs/StarSim_Zeit_und_Plasma.html)** · **[Entwicklungsstand und technische Entscheidungen](ENTWICKLUNG.md)**
+## Zwei Entwicklungsstränge
 
-## Ausprobieren
+| Bereich | Schwerpunkt | Technik |
+| --- | --- | --- |
+| [Planetentechnologie](native/) | Innerer Aufbau, Wärmegeschichte, Tektonik, Vulkanismus, Abfluss und Sedimente. Die Zeitleiste zeigt denselben Ort in verschiedenen Epochen. | C++17, C, Direct3D 11, HLSL, Windows x64 |
+| [PlanetSim und Forge3D](web/) | Planetenprofile, Gelände, Gasplaneten, Sternphysik, Wetter und volumetrische Wolken. Der Editor verbindet die Modelle mit Inspektoren und dem Wolkenlabor. | JavaScript, Web Worker, Three.js, WebGL2, GLSL |
 
-Die HTML-Datei über den Downloadlink speichern, lokal in einem Browser mit WebGL2 öffnen und im Menü **Ansicht → PlanetSim Viewer** auswählen. Unter **Ansicht → Wolkenlabor** lässt sich ein vorbereitetes Wetterfeld mit freier Kamera untersuchen. Dort sind Wolkenform, Beleuchtung und Deckkraft separat vergleichbar. Die Browserfassung braucht keinen Server.
+Beide Anwendungen werden getrennt gebaut. Ein Seed ist innerhalb eines Modellstands reproduzierbar. Zwischen den beiden Generatoren bezeichnet dieselbe Zahl unterschiedliche Welten.
 
-## Was bereits läuft
+## Ein Ort in drei Epochen
 
-- **Planetengenerierung und Gelände:** Ein Planetenprofil und ein Seed bestimmen den Körper. Die Geländegeometrie wird abhängig von der Kameradistanz verfeinert.
-- **Wetter und Zeitsteuerung:** Web Worker berechnen Wetterfelder im Hintergrund. Der Renderer verwendet unter anderem Kondensat und Wind für volumetrische Wolken.
-- **Entwicklungswerkzeuge:** Forge3D, PlanetSim-Inspektoren und Wolkenlabor zeigen Modellwerte und machen einzelne Teile der Darstellung vergleichbar.
+Im nativen Modell lässt sich eine Region über ihre geologische Geschichte verfolgen. Für Seed `1098232` liegt der Messpunkt bei 7,7085° S und 115,3110° W. Die Höhe bezieht sich auf den mittleren Radius der Welt.
 
-## Ein Beispiel aus der Entwicklung
+| Alter | Höhe | Befund am Messpunkt |
+| ---: | ---: | --- |
+| 459 Mio. Jahre | −2.441 m | Keine lokale Ablagerung im Schichtprofil |
+| 481 Mio. Jahre | −472 m | Rund 1.902 m Lava wurden abgelagert |
+| 875 Mio. Jahre | −3.706 m | Die Bilanz enthält zusätzlich 463 m Auswurfmaterial |
 
-Bei Kamerabewegungen entstanden sichtbare Streifen auf dichten Wolken. Dazu kam ein zweites Problem: Kleine Wolken wirkten wie gleichförmige Punkte. Im Wolkenlabor lassen sich Wetter und Sonnenstand einfrieren und beide Probleme getrennt untersuchen. Verfahren für Wolkenränder und Lichtstreuung wurden aus dem Vulkan-Projekt Meteoros an den vorhandenen WebGL-Renderer angepasst. Dichte Wolken zeigen in den Vergleichsszenen deutlich weniger Ringe. Einzelne Konturen und zu runde Formen bleiben sichtbar. [Meteoros-Quellcode](https://github.com/AmanSachan1/Meteoros)
+Die Höhe sinkt im letzten Abschnitt trotz zusätzlicher Ablagerung. Um diese Entwicklung zu erklären, muss man auch die Bewegung des Untergrunds und den Aushub betrachten. Der [Messdatensatz](native/reference/Zeitvergleich.csv) allein trennt diese Beiträge noch nicht vollständig auf. Die Berechnung steht in [planet.cpp](native/src/planet.cpp).
 
-## Technik und Quellcode
+## Einstieg in die Entwicklung
 
-Die Browserfassung verwendet **JavaScript, Three.js r160, WebGL2 und GLSL**. Unter [work/](work/) liegen Shader, der Wetteradapter, das Wolkenlabor und der Python-Build. Die native C++-Portierung ist ein separater Entwicklungsstrang. Erste Teile der Gesteinsplanetenerzeugung werden dort gegen die Browserfassung verglichen.
+- [Nativer Build und Selbsttests](native/README.md#build) · [Fachprogramme und Datenquellen](native/QUELLEN.md)
+- [Web-Build und Browsertests](web/README.md) · [Wolkenlabor](web/src/weather/lab.js)
+- [Offene technische Fragen](docs/entwicklung.md#offene-fragen) · [Änderungen prüfen](CONTRIBUTING.md)
 
-Die Fremdanteile umfassen [Three.js](licenses/Three.js-MIT.txt) und [adaptierte Meteoros-Verfahren](work/Meteoros-LICENSE.txt). Für beide liegen die MIT-Lizenzhinweise bei.
+Der Hauptzweig enthält Quellcode, Build-Werkzeuge und Referenzdaten. Ausführbare Fassungen sind für separate Releases vorgesehen.
