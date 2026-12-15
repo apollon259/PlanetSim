@@ -12,3 +12,7 @@ Eine Änderung am Modell sollte sich an einem bekannten Körper oder mit festem 
 Referenzwerte nur zusammen mit einer begründeten Modelländerung aktualisieren. Bei geänderten Ausgangsbedingungen die Auswirkungen auf bestehende Seeds und gespeicherte Eingriffe dokumentieren.
 
 Quellcode und neue Prüffälle gehören in denselben Änderungsvorschlag. Build-Ausgaben, lokale Caches, Bildschirmaufnahmen und ausführbare Dateien bleiben außerhalb des Git-Verlaufs. Bei neuen Fremdanteilen Herkunft, Version, Lizenz und Verwendungszweck im jeweiligen Projektteil festhalten.
+
+## Automatische Prüfungen
+
+[GitHub Actions](.github/workflows/checks.yml) baut beide Anwendungen bei Änderungen an ihren Quellen und prüft die Web-Referenzwerte. Der manuelle Start unter **Actions → PlanetSim → Run workflow** führt zusätzlich den nativen Selbsttest mit 256 Ausgangszuständen aus. Die interaktiven Kamera- und GPU-Prüfungen laufen lokal.
