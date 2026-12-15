@@ -2,4 +2,12 @@
 web/vendor/** linguist-vendored
 native/third_party/** linguist-vendored
 *.cmd text eol=crlf
-*.glsl linguist-language=GLSL
+
+# Editor and viewer templates contain HTML. Script and shader sources live separately.
+web/src/**/*.html.in linguist-language=HTML
+web/src/**/*.js linguist-language=JavaScript
+web/tests/**/*.cjs linguist-language=JavaScript
+web/src/**/*.glsl linguist-language=GLSL
+native/src/*.cpp linguist-language=C++
+native/src/*.hpp linguist-language=C++
+native/shaders/*.hlsl linguist-language=HLSL

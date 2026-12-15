@@ -31,6 +31,18 @@ Die Werte in `SiPREM.txt` waren identisch. Der Unterschied zwischen dem Archiv u
 
 Die Temperaturen liegen bei diesem Zeitpunkt dicht beieinander. Beim inneren Kern bleiben rund 80 km Unterschied. Der Vergleich prüft die Übertragung eines Verfahrens. Beide Rechnungen beruhen auf verwandten Annahmen.
 
+## Ein Ort in drei Epochen
+
+Im nativen Modell lässt sich eine Region über ihre geologische Geschichte verfolgen. Für Seed `1098232` liegt der Messpunkt bei 7,7085° S und 115,3110° W. Die Höhe bezieht sich auf den mittleren Radius der Welt.
+
+| Alter | Höhe | Befund am Messpunkt |
+| ---: | ---: | --- |
+| 459 Mio. Jahre | −2.441 m | Keine lokale Ablagerung im Schichtprofil |
+| 481 Mio. Jahre | −472 m | Rund 1.902 m Lava wurden abgelagert |
+| 875 Mio. Jahre | −3.706 m | Die Bilanz enthält zusätzlich 463 m Auswurfmaterial |
+
+Die Höhe sinkt im letzten Abschnitt trotz zusätzlicher Ablagerung. Um diese Entwicklung zu erklären, muss man auch die Bewegung des Untergrunds und den Aushub betrachten. Der [Messdatensatz](../native/reference/Zeitvergleich.csv) allein trennt diese Beiträge noch nicht vollständig auf. Die Berechnung steht in [planet.cpp](../native/src/planet.cpp).
+
 ## Wiederholen
 
 [Native Prüfungen](../native/README.md#prüfungen-selbst-wiederholen) erzeugen neue CSV-Dateien im gewählten Ausgabeordner. Der [Zeitvergleich](../native/reference/Zeitvergleich.csv) stammt aus dem separaten GPU-Prüflauf. Für die Web-Anwendung gibt es [eigene Modell- und Browserprüfungen](../web/README.md#tests).
