@@ -20,4 +20,9 @@
 
 Die Fachbereiche sind getrennte Quelldateien. Sie verwenden klassische Skripte, gemeinsam genutzte globale Objekte und eingebettete Fragmente. Es gibt noch keine durchgängigen ES-Module mit `import` und `export`. Insbesondere [editor.js](forge/editor.js) und [main.js](viewer/main.js) bündeln weiterhin viele Aufgaben.
 
-Ältere Versionshinweise in der Editorvorlage beschreiben den früheren Ein-Datei-Stand. Für den aktuellen Aufbau gelten die [Build-Anleitung](../README.md) und die [Architekturübersicht](../../docs/architektur.md).
+Die [Entwicklungsgeschichte](../../docs/entwicklung.md) beschreibt den früheren Ein-Datei-Stand. Für den aktuellen Aufbau gelten die [Build-Anleitung](../README.md) und die [Architekturübersicht](../../docs/architektur.md).
+
+
+## Änderungen an eingebetteten Skripten
+
+Der Build versteht HTML-Platzhalter wie `{{src/forge/editor.js}}` und JavaScript-Kommentare wie `/*{{src/weather/lab.js}}*/`. Der Kommentar wird beim Build durch das Fragment ersetzt. Für Worker muss die Markierung im jeweiligen Modul erhalten bleiben, solange die Suche vom Skripttext abhängt. Der [Regressionstest](../tests/model/referenz.cjs) prüft alle sechs Zuordnungen.

@@ -1,6 +1,6 @@
 # Entwicklung von PlanetSim
 
-Die frühen Versionsnummern stammen aus dem [Änderungsprotokoll von Forge3D](../web/src/forge/index.html.in). Sie bezeichnen interne Arbeitsstände vor der Übernahme in Git. Die datierten Einträge fassen die damaligen Entwicklungs- und Prüfprotokolle zusammen.
+Die frühen Versionsnummern stammen aus dem [archivierten Änderungsprotokoll von Forge3D](https://github.com/apollon259/PlanetSim/blob/dc5675923f3a4697b1e0a7f8d60d0a7c3a92cacb/web/src/forge/index.html.in#L31-L105). Sie bezeichnen interne Arbeitsstände vor der Übernahme in Git. Die datierten Einträge fassen die damaligen Entwicklungs- und Prüfprotokolle zusammen.
 
 ## Vom ersten Planeten zum kontinuierlichen Gelände
 

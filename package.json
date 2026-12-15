@@ -1,0 +1,15 @@
+{
+  "name": "planetsim-checks",
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"web/src/**/*.js\" \"web/tests/**/*.cjs\" \"tools/*.mjs\" eslint.config.mjs",
+    "check:format": "prettier --check \"web/src/**/*.js\" \"web/tests/**/*.cjs\" \"tools/*.mjs\" eslint.config.mjs",
+    "lint": "eslint web/src web/tests tools",
+    "check": "npm run check:format && npm run lint"
+  },
+  "devDependencies": {
+    "acorn": "8.19.2",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3"
+  }
+}

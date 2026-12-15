@@ -7,9 +7,14 @@
  * The magnetic simulation runs in a worker (source in the script tag #starsimMagSrc). */
 (function (root) {
   'use strict';
-  const NEW_VS_SRC = 'in vec3 position;out vec2 uv;void main(){uv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.0,1.0);}';
-  const NL = 256, NB = 128, NXY = 192, NZ = 24, COLS = 4;
-{{src/stars/weather.js}}
+  const NEW_VS_SRC =
+    'in vec3 position;out vec2 uv;void main(){uv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.0,1.0);}';
+  const NL = 256,
+    NB = 128,
+    NXY = 192,
+    NZ = 24,
+    COLS = 4;
+  /*{{src/stars/weather.js}}*/
 
   const DISC_FS = `precision highp float;precision highp sampler3D;
 in vec2 uv;out vec4 o;
@@ -502,7 +507,9 @@ void main(){
   function workerSource() {
     const el = typeof document !== 'undefined' && document.getElementById('starsimMagSrc');
     if (!el) return null;
-    return el.textContent + `
+    return (
+      el.textContent +
+      `
 ;(function(){let sft=null,pf=null,acc=0,lastLoops=0,busy=false,ropes=[],eruptions=0,pfReady=false,baseT=null,nextRegionId=0,fieldSampleS=null;
 const FIELD_STEP_S=1800,FIELD_FIT_S=6*3600;
 const DAY=86400;
@@ -589,148 +596,520 @@ function renderCorona(m){
 
  self.postMessage({type:'corona',cor:cd,simT:field.simT},[cd.buffer]);
 }
-})();`;
+})();`
+    );
   }
   // ---- 3D convection (atlas of 24 slices, 4x6 tiles of 192x192) ----
   function makeConvection(T, renderer) {
-    const W = NXY * COLS, H = NXY * (NZ / COLS), scene = new T.Scene(), cam = new T.Camera(), mesh = new T.Mesh(new T.PlaneGeometry(2, 2)); mesh.frustumCulled = false; scene.add(mesh);
+    const W = NXY * COLS,
+      H = NXY * (NZ / COLS),
+      scene = new T.Scene(),
+      cam = new T.Camera(),
+      mesh = new T.Mesh(new T.PlaneGeometry(2, 2));
+    mesh.frustumCulled = false;
+    scene.add(mesh);
     const HD = `uniform sampler2D tA,tB;uniform float dt,ra,kap,nu,seed;uniform int layer;
 ivec3 me(){ivec2 f=ivec2(gl_FragCoord.xy);ivec2 t=f/${NXY};return ivec3(f.x%${NXY},f.y%${NXY},t.y*${COLS}+t.x);}
 vec4 F(sampler2D s,ivec3 i){i.x=(i.x+${NXY})%${NXY};i.y=(i.y+${NXY})%${NXY};i.z=clamp(i.z,0,${NZ - 1});return texelFetch(s,ivec2(i.x+(i.z%${COLS})*${NXY},i.y+(i.z/${COLS})*${NXY}),0);}
 float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719))+seed)*43758.5453);}
 `;
     const Z = NZ - 1;
-    const mk = body => new T.ShaderMaterial({ uniforms: { tA: { value: null }, tB: { value: null }, dt: { value: .08 }, ra: { value: 3 }, kap: { value: .002 }, nu: { value: .004 }, seed: { value: 0 }, layer: { value: 0 } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.0,1.0);}', fragmentShader: HD + 'void main(){' + body + '}', depthTest: false, depthWrite: false, toneMapped: false });
-    const mAdv = mk(`ivec3 i=me();vec4 s=F(tA,i);vec3 x=vec3(i)+.5-dt*s.xyz;x.z=clamp(x.z,.5,${Z}.5);vec3 f=x-.5;ivec3 b=ivec3(floor(f));vec3 w=f-vec3(b);vec4 r=vec4(0);for(int k=0;k<8;k++){ivec3 d=ivec3(k&1,(k>>1)&1,(k>>2)&1);vec3 ww=mix(1.0-w,w,vec3(d));r+=ww.x*ww.y*ww.z*F(tA,b+d);}gl_FragColor=r;`);
-    const mFor = mk(`ivec3 i=me();vec4 s=F(tA,i);vec4 lap=F(tA,i+ivec3(1,0,0))+F(tA,i-ivec3(1,0,0))+F(tA,i+ivec3(0,1,0))+F(tA,i-ivec3(0,1,0))+F(tA,i+ivec3(0,0,1))+F(tA,i-ivec3(0,0,1))-6.0*s;float Tt=s.w;vec3 v=s.xyz+dt*(nu*lap.xyz);v.z+=dt*ra*(Tt-(1.0-(float(i.z)+.5)/${NZ}.0));Tt+=dt*kap*lap.w;if(i.z==0)Tt=1.0;if(i.z==${Z})Tt=0.0;if(i.z==0||i.z==${Z})v.z=0.0;Tt+=dt*.5*(hh(vec3(i))-.5)*float(i.z==1);gl_FragColor=vec4(v,Tt);`);
-    const mDiv = mk(`ivec3 i=me();float d=.5*(F(tA,i+ivec3(1,0,0)).x-F(tA,i-ivec3(1,0,0)).x+F(tA,i+ivec3(0,1,0)).y-F(tA,i-ivec3(0,1,0)).y+(i.z<${Z}?F(tA,i+ivec3(0,0,1)).z:0.0)-(i.z>0?F(tA,i-ivec3(0,0,1)).z:0.0));gl_FragColor=vec4(F(tB,i).x,d,0.0,1.0);`);
-    const mJac = mk(`ivec3 i=me();float p=F(tB,i).x,d=F(tB,i).y;float zp=i.z<${Z}?F(tB,i+ivec3(0,0,1)).x:p,zm=i.z>0?F(tB,i-ivec3(0,0,1)).x:p;float s=F(tB,i+ivec3(1,0,0)).x+F(tB,i-ivec3(1,0,0)).x+F(tB,i+ivec3(0,1,0)).x+F(tB,i-ivec3(0,1,0)).x+zp+zm;gl_FragColor=vec4((s-d)/6.0,d,0.0,1.0);`);
-    const mPrj = mk(`ivec3 i=me();vec4 s=F(tA,i);float zp=i.z<${Z}?F(tB,i+ivec3(0,0,1)).x:F(tB,i).x,zm=i.z>0?F(tB,i-ivec3(0,0,1)).x:F(tB,i).x;vec3 g=.5*vec3(F(tB,i+ivec3(1,0,0)).x-F(tB,i-ivec3(1,0,0)).x,F(tB,i+ivec3(0,1,0)).x-F(tB,i-ivec3(0,1,0)).x,zp-zm);s.xyz-=g;if(i.z==0||i.z==${Z})s.z=0.0;gl_FragColor=s;`);
+    const mk = (body) =>
+      new T.ShaderMaterial({
+        uniforms: {
+          tA: { value: null },
+          tB: { value: null },
+          dt: { value: 0.08 },
+          ra: { value: 3 },
+          kap: { value: 0.002 },
+          nu: { value: 0.004 },
+          seed: { value: 0 },
+          layer: { value: 0 },
+        },
+        vertexShader: 'void main(){gl_Position=vec4(position.xy,0.0,1.0);}',
+        fragmentShader: HD + 'void main(){' + body + '}',
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      });
+    const mAdv = mk(
+      `ivec3 i=me();vec4 s=F(tA,i);vec3 x=vec3(i)+.5-dt*s.xyz;x.z=clamp(x.z,.5,${Z}.5);vec3 f=x-.5;ivec3 b=ivec3(floor(f));vec3 w=f-vec3(b);vec4 r=vec4(0);for(int k=0;k<8;k++){ivec3 d=ivec3(k&1,(k>>1)&1,(k>>2)&1);vec3 ww=mix(1.0-w,w,vec3(d));r+=ww.x*ww.y*ww.z*F(tA,b+d);}gl_FragColor=r;`,
+    );
+    const mFor = mk(
+      `ivec3 i=me();vec4 s=F(tA,i);vec4 lap=F(tA,i+ivec3(1,0,0))+F(tA,i-ivec3(1,0,0))+F(tA,i+ivec3(0,1,0))+F(tA,i-ivec3(0,1,0))+F(tA,i+ivec3(0,0,1))+F(tA,i-ivec3(0,0,1))-6.0*s;float Tt=s.w;vec3 v=s.xyz+dt*(nu*lap.xyz);v.z+=dt*ra*(Tt-(1.0-(float(i.z)+.5)/${NZ}.0));Tt+=dt*kap*lap.w;if(i.z==0)Tt=1.0;if(i.z==${Z})Tt=0.0;if(i.z==0||i.z==${Z})v.z=0.0;Tt+=dt*.5*(hh(vec3(i))-.5)*float(i.z==1);gl_FragColor=vec4(v,Tt);`,
+    );
+    const mDiv = mk(
+      `ivec3 i=me();float d=.5*(F(tA,i+ivec3(1,0,0)).x-F(tA,i-ivec3(1,0,0)).x+F(tA,i+ivec3(0,1,0)).y-F(tA,i-ivec3(0,1,0)).y+(i.z<${Z}?F(tA,i+ivec3(0,0,1)).z:0.0)-(i.z>0?F(tA,i-ivec3(0,0,1)).z:0.0));gl_FragColor=vec4(F(tB,i).x,d,0.0,1.0);`,
+    );
+    const mJac = mk(
+      `ivec3 i=me();float p=F(tB,i).x,d=F(tB,i).y;float zp=i.z<${Z}?F(tB,i+ivec3(0,0,1)).x:p,zm=i.z>0?F(tB,i-ivec3(0,0,1)).x:p;float s=F(tB,i+ivec3(1,0,0)).x+F(tB,i-ivec3(1,0,0)).x+F(tB,i+ivec3(0,1,0)).x+F(tB,i-ivec3(0,1,0)).x+zp+zm;gl_FragColor=vec4((s-d)/6.0,d,0.0,1.0);`,
+    );
+    const mPrj = mk(
+      `ivec3 i=me();vec4 s=F(tA,i);float zp=i.z<${Z}?F(tB,i+ivec3(0,0,1)).x:F(tB,i).x,zm=i.z>0?F(tB,i-ivec3(0,0,1)).x:F(tB,i).x;vec3 g=.5*vec3(F(tB,i+ivec3(1,0,0)).x-F(tB,i-ivec3(1,0,0)).x,F(tB,i+ivec3(0,1,0)).x-F(tB,i-ivec3(0,1,0)).x,zp-zm);s.xyz-=g;if(i.z==0||i.z==${Z})s.z=0.0;gl_FragColor=s;`,
+    );
     const mCopy = mk('gl_FragColor=texelFetch(tA,ivec2(gl_FragCoord.xy),0);');
-    const mMean = mk(`int z=int(gl_FragCoord.x);float s=0.0;for(int y=0;y<32;y++)for(int x=0;x<32;x++)s+=texelFetch(tA,ivec2(x*6+3+(z%${COLS})*${NXY},y*6+3+(z/${COLS})*${NXY}),0).w;gl_FragColor=vec4(s/1024.0,0.0,0.0,1.0);`);
-    const rtMean = new T.WebGLRenderTarget(NZ, 1, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, stencilBuffer: false }), meanBuf = new Float32Array(NZ * 4), means = new Array(NZ).fill(0).map((_, z) => 1 - (z + .5) / NZ);
+    const mMean = mk(
+      `int z=int(gl_FragCoord.x);float s=0.0;for(int y=0;y<32;y++)for(int x=0;x<32;x++)s+=texelFetch(tA,ivec2(x*6+3+(z%${COLS})*${NXY},y*6+3+(z/${COLS})*${NXY}),0).w;gl_FragColor=vec4(s/1024.0,0.0,0.0,1.0);`,
+    );
+    const rtMean = new T.WebGLRenderTarget(NZ, 1, {
+        type: T.FloatType,
+        format: T.RGBAFormat,
+        minFilter: T.NearestFilter,
+        magFilter: T.NearestFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      }),
+      meanBuf = new Float32Array(NZ * 4),
+      means = new Array(NZ).fill(0).map((_, z) => 1 - (z + 0.5) / NZ);
     // slice copy into a real 3D texture (temperature, vertical velocity) for hardware trilinear sampling in the renderer
-    const mTo3 = mk(`ivec2 f=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(tA,ivec2(f.x+(layer%${COLS})*${NXY},f.y+(layer/${COLS})*${NXY}),0);gl_FragColor=vec4(s.w,s.z,0.0,1.0);`);
-    const rt = () => new T.WebGLRenderTarget(W, H, { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
-    const vol = new T.WebGL3DRenderTarget(NXY, NXY, NZ, { type: T.HalfFloatType, format: T.RGBAFormat, depthBuffer: false });
-    Object.assign(vol.texture, { type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.ClampToEdgeWrapping, generateMipmaps: false });
-    let S = [rt(), rt()], Pr = [rt(), rt()], seeded = null, warm = 0, acc = 0, stepNo = 0;
+    const mTo3 = mk(
+      `ivec2 f=ivec2(gl_FragCoord.xy);vec4 s=texelFetch(tA,ivec2(f.x+(layer%${COLS})*${NXY},f.y+(layer/${COLS})*${NXY}),0);gl_FragColor=vec4(s.w,s.z,0.0,1.0);`,
+    );
+    const rt = () =>
+      new T.WebGLRenderTarget(W, H, {
+        type: T.FloatType,
+        format: T.RGBAFormat,
+        minFilter: T.NearestFilter,
+        magFilter: T.NearestFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+        generateMipmaps: false,
+      });
+    const vol = new T.WebGL3DRenderTarget(NXY, NXY, NZ, {
+      type: T.HalfFloatType,
+      format: T.RGBAFormat,
+      depthBuffer: false,
+    });
+    Object.assign(vol.texture, {
+      type: T.HalfFloatType,
+      format: T.RGBAFormat,
+      minFilter: T.LinearFilter,
+      magFilter: T.LinearFilter,
+      wrapS: T.RepeatWrapping,
+      wrapT: T.RepeatWrapping,
+      wrapR: T.ClampToEdgeWrapping,
+      generateMipmaps: false,
+    });
+    let S = [rt(), rt()],
+      Pr = [rt(), rt()],
+      seeded = null,
+      warm = 0,
+      acc = 0,
+      stepNo = 0;
     const WARM = 450;
-    const pass = (m, dst, a, b, layer) => { mesh.material = m; m.uniforms.tA.value = a; m.uniforms.tB.value = b || a; renderer.setRenderTarget(dst, layer || 0); renderer.render(scene, cam); };
+    const pass = (m, dst, a, b, layer) => {
+      mesh.material = m;
+      m.uniforms.tA.value = a;
+      m.uniforms.tB.value = b || a;
+      renderer.setRenderTarget(dst, layer || 0);
+      renderer.render(scene, cam);
+    };
     function seed(sd) {
-      let x = (sd >>> 0) || 1; const rnd = () => { x = (x + 0x6D2B79F5) >>> 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      let x = sd >>> 0 || 1;
+      const rnd = () => {
+        x = (x + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(x ^ (x >>> 15), 1 | x);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
       const d = new Float32Array(W * H * 4);
-      for (let z = 0; z < NZ; z++) for (let y = 0; y < NXY; y++) for (let xx = 0; xx < NXY; xx++) { const i = ((y + Math.floor(z / COLS) * NXY) * W + xx + (z % COLS) * NXY) * 4; d[i + 3] = Math.max(0, Math.min(1, 1 - (z + .5) / NZ + (rnd() - .5) * .15)); }
-      const dt = new T.DataTexture(d, W, H, T.RGBAFormat, T.FloatType); dt.minFilter = dt.magFilter = T.NearestFilter; dt.needsUpdate = true;
-      const z0 = new T.DataTexture(new Float32Array(W * H * 4), W, H, T.RGBAFormat, T.FloatType); z0.needsUpdate = true;
-      pass(mCopy, S[0], dt); pass(mCopy, Pr[0], z0); dt.dispose(); z0.dispose(); seeded = sd; warm = 0; acc = 0;
+      for (let z = 0; z < NZ; z++)
+        for (let y = 0; y < NXY; y++)
+          for (let xx = 0; xx < NXY; xx++) {
+            const i = ((y + Math.floor(z / COLS) * NXY) * W + xx + (z % COLS) * NXY) * 4;
+            d[i + 3] = Math.max(0, Math.min(1, 1 - (z + 0.5) / NZ + (rnd() - 0.5) * 0.15));
+          }
+      const dt = new T.DataTexture(d, W, H, T.RGBAFormat, T.FloatType);
+      dt.minFilter = dt.magFilter = T.NearestFilter;
+      dt.needsUpdate = true;
+      const z0 = new T.DataTexture(new Float32Array(W * H * 4), W, H, T.RGBAFormat, T.FloatType);
+      z0.needsUpdate = true;
+      pass(mCopy, S[0], dt);
+      pass(mCopy, Pr[0], z0);
+      dt.dispose();
+      z0.dispose();
+      seeded = sd;
+      warm = 0;
+      acc = 0;
     }
     function step() {
       stepNo++;
-      pass(mAdv, S[1], S[0].texture); mFor.uniforms.seed.value = stepNo * .13; pass(mFor, S[0], S[1].texture);
-      pass(mDiv, Pr[1], S[0].texture, Pr[0].texture); [Pr[0], Pr[1]] = [Pr[1], Pr[0]];
-      for (let k = 0; k < 24; k++) { pass(mJac, Pr[1], Pr[0].texture); [Pr[0], Pr[1]] = [Pr[1], Pr[0]]; }
-      pass(mPrj, S[1], S[0].texture, Pr[0].texture); [S[0], S[1]] = [S[1], S[0]];
+      pass(mAdv, S[1], S[0].texture);
+      mFor.uniforms.seed.value = stepNo * 0.13;
+      pass(mFor, S[0], S[1].texture);
+      pass(mDiv, Pr[1], S[0].texture, Pr[0].texture);
+      [Pr[0], Pr[1]] = [Pr[1], Pr[0]];
+      for (let k = 0; k < 24; k++) {
+        pass(mJac, Pr[1], Pr[0].texture);
+        [Pr[0], Pr[1]] = [Pr[1], Pr[0]];
+      }
+      pass(mPrj, S[1], S[0].texture, Pr[0].texture);
+      [S[0], S[1]] = [S[1], S[0]];
     }
-    function toVolume() { for (let z = 0; z < NZ; z++) { mTo3.uniforms.layer.value = z; pass(mTo3, vol, S[0].texture, null, z); } }
+    function toVolume() {
+      for (let z = 0; z < NZ; z++) {
+        mTo3.uniforms.layer.value = z;
+        pass(mTo3, vol, S[0].texture, null, z);
+      }
+    }
     return {
-      get ready() { return warm >= WARM; }, get steps() { return stepNo; },
+      get ready() {
+        return warm >= WARM;
+      },
+      get steps() {
+        return stepNo;
+      },
       volume: () => vol.texture,
-      means() { pass(mMean, rtMean, S[0].texture); renderer.readRenderTargetPixels(rtMean, 0, 0, NZ, 1, meanBuf); for (let z = 0; z < NZ; z++) { const v = meanBuf[z * 4]; if (isFinite(v)) means[z] = v; } return means; },
-      debug() { const b = new Float32Array(W * H * 4); renderer.readRenderTargetPixels(S[0], 0, 0, W, H, b); let mn = 9, mx = -9, vm = 0, nan = 0; for (let i = 0; i < W * H; i++) { const t = b[i * 4 + 3]; if (t !== t) { nan++; continue; } mn = Math.min(mn, t); mx = Math.max(mx, t); vm = Math.max(vm, Math.abs(b[i * 4 + 2])); } return { mn, mx, vm, nan, warm, stepNo }; },
+      means() {
+        pass(mMean, rtMean, S[0].texture);
+        renderer.readRenderTargetPixels(rtMean, 0, 0, NZ, 1, meanBuf);
+        for (let z = 0; z < NZ; z++) {
+          const v = meanBuf[z * 4];
+          if (isFinite(v)) means[z] = v;
+        }
+        return means;
+      },
+      debug() {
+        const b = new Float32Array(W * H * 4);
+        renderer.readRenderTargetPixels(S[0], 0, 0, W, H, b);
+        let mn = 9,
+          mx = -9,
+          vm = 0,
+          nan = 0;
+        for (let i = 0; i < W * H; i++) {
+          const t = b[i * 4 + 3];
+          if (t !== t) {
+            nan++;
+            continue;
+          }
+          mn = Math.min(mn, t);
+          mx = Math.max(mx, t);
+          vm = Math.max(vm, Math.abs(b[i * 4 + 2]));
+        }
+        return { mn, mx, vm, nan, warm, stepNo };
+      },
       advance(sd, want) {
         let n = 0;
         if (seeded !== sd) seed(sd);
-        if (warm < WARM) { n = 30; warm += n; } else { acc += want; n = Math.floor(acc); acc -= n; n = Math.min(n, 4); }
+        if (warm < WARM) {
+          n = 30;
+          warm += n;
+        } else {
+          acc += want;
+          n = Math.floor(acc);
+          acc -= n;
+          n = Math.min(n, 4);
+        }
         for (let k = 0; k < n; k++) step();
         if (n > 0) toVolume();
         return n;
-      }
+      },
     };
   }
   let NOISE3 = null;
   function makeNoise(T) {
     if (NOISE3) return NOISE3;
 
-  const N = 64, C = 10, cs = N / C, d = new Uint8Array(N * N * N * 4); let sd = 0x9e3779b9; const rnd = () => { sd ^= sd << 13; sd >>>= 0; sd ^= sd >>> 17; sd ^= sd << 5; sd >>>= 0; return sd / 4294967296; };
-  for (let set = 0; set < 2; set++) { const P = new Float32Array(C * C * C * 3); for (let k = 0; k < P.length; k++) P[k] = rnd();
-    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fx = (x + .5) / cs, fy = (y + .5) / cs, fz = (z + .5) / cs, ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz); let d1 = 9, d2 = 9;
-      for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const cx = ix + dx, cy = iy + dy, cz = iz + dz, o = ((((cz + C) % C) * C + ((cy + C) % C)) * C + ((cx + C) % C)) * 3; const px = cx + .15 + .7 * P[o] - fx, py = cy + .15 + .7 * P[o + 1] - fy, pz = cz + .15 + .7 * P[o + 2] - fz, dd = px * px + py * py + pz * pz; if (dd < d1) { d2 = d1; d1 = dd; } else if (dd < d2) d2 = dd; }
-      const f1 = Math.sqrt(d1), f2 = Math.sqrt(d2), i = ((z * N + y) * N + x) * 4 + set * 2; d[i] = Math.min(255, Math.round(f1 / 1.25 * 255)); d[i + 1] = Math.min(255, Math.round((f2 - f1) / 1.25 * 255)); } }
-  
-    const t = new T.Data3DTexture(d, N, N, N); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter;
-    t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping; t.unpackAlignment = 1; t.generateMipmaps = false; t.needsUpdate = true;
+    const N = 64,
+      C = 10,
+      cs = N / C,
+      d = new Uint8Array(N * N * N * 4);
+    let sd = 0x9e3779b9;
+    const rnd = () => {
+      sd ^= sd << 13;
+      sd >>>= 0;
+      sd ^= sd >>> 17;
+      sd ^= sd << 5;
+      sd >>>= 0;
+      return sd / 4294967296;
+    };
+    for (let set = 0; set < 2; set++) {
+      const P = new Float32Array(C * C * C * 3);
+      for (let k = 0; k < P.length; k++) P[k] = rnd();
+      for (let z = 0; z < N; z++)
+        for (let y = 0; y < N; y++)
+          for (let x = 0; x < N; x++) {
+            const fx = (x + 0.5) / cs,
+              fy = (y + 0.5) / cs,
+              fz = (z + 0.5) / cs,
+              ix = Math.floor(fx),
+              iy = Math.floor(fy),
+              iz = Math.floor(fz);
+            let d1 = 9,
+              d2 = 9;
+            for (let dz = -1; dz <= 1; dz++)
+              for (let dy = -1; dy <= 1; dy++)
+                for (let dx = -1; dx <= 1; dx++) {
+                  const cx = ix + dx,
+                    cy = iy + dy,
+                    cz = iz + dz,
+                    o = ((((cz + C) % C) * C + ((cy + C) % C)) * C + ((cx + C) % C)) * 3;
+                  const px = cx + 0.15 + 0.7 * P[o] - fx,
+                    py = cy + 0.15 + 0.7 * P[o + 1] - fy,
+                    pz = cz + 0.15 + 0.7 * P[o + 2] - fz,
+                    dd = px * px + py * py + pz * pz;
+                  if (dd < d1) {
+                    d2 = d1;
+                    d1 = dd;
+                  } else if (dd < d2) d2 = dd;
+                }
+            const f1 = Math.sqrt(d1),
+              f2 = Math.sqrt(d2),
+              i = ((z * N + y) * N + x) * 4 + set * 2;
+            d[i] = Math.min(255, Math.round((f1 / 1.25) * 255));
+            d[i + 1] = Math.min(255, Math.round(((f2 - f1) / 1.25) * 255));
+          }
+    }
+
+    const t = new T.Data3DTexture(d, N, N, N);
+    t.format = T.RGBAFormat;
+    t.type = T.UnsignedByteType;
+    t.minFilter = t.magFilter = T.LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = T.RepeatWrapping;
+    t.unpackAlignment = 1;
+    t.generateMipmaps = false;
+    t.needsUpdate = true;
     return (NOISE3 = t);
   }
   function createView(T, renderer) {
-    const scene = new T.Scene(), cam = new T.Camera(), V3 = (x, y, z) => new T.Vector3(x, y, z);
-    const mapTex = new T.DataTexture(new Float32Array(NL * NB), NL, NB, T.RedFormat, T.FloatType); mapTex.minFilter = mapTex.magFilter = T.NearestFilter; mapTex.needsUpdate = true;
-    const openTex = new T.DataTexture(new Float32Array(64 * 32), 64, 32, T.RedFormat, T.FloatType); openTex.minFilter = openTex.magFilter = T.NearestFilter; openTex.needsUpdate = true;
+    const scene = new T.Scene(),
+      cam = new T.Camera(),
+      V3 = (x, y, z) => new T.Vector3(x, y, z);
+    const mapTex = new T.DataTexture(new Float32Array(NL * NB), NL, NB, T.RedFormat, T.FloatType);
+    mapTex.minFilter = mapTex.magFilter = T.NearestFilter;
+    mapTex.needsUpdate = true;
+    const openTex = new T.DataTexture(new Float32Array(64 * 32), 64, 32, T.RedFormat, T.FloatType);
+    openTex.minFilter = openTex.magFilter = T.NearestFilter;
+    openTex.needsUpdate = true;
     const uniforms = {
-      uCamDir: { value: V3(1, 0, 0) }, uForward: { value: V3(-1, 0, 0) }, uRight: { value: V3(0, 0, -1) }, uUp: { value: V3(0, 1, 0) },
-      uTanHalf: { value: .4 }, uAspect: { value: 1 }, uRadiusKm: { value: 696000 }, uAltitudeKm: { value: 1e6 }, uExposure: { value: 1 }, uTeff: { value: 5772 },
-      uRot: { value: 0 }, uFilter: { value: 3 }, uOccult: { value: 0 }, uMapReady: { value: 0 }, uBu: { value: 185 }, uBp: { value: 100 }, uHasEnv: { value: 1 },
-      uVol: { value: null }, uConv: { value: 1 }, uTMean: { value: new Array(24).fill(.5) }, uBoxOn: { value: 0 }, uBoxKm: { value: 6000 }, uBoxP0: { value: V3(1, 0, 0) }, uBoxE1: { value: V3(0, 0, 1) }, uBoxE2: { value: V3(0, 1, 0) }, uARn: { value: 0 }, uARc: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, .03)) }, uARt: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 1, 0, -1)) }, uARs: { value: Array.from({ length: 4 }, () => new T.Vector4(1, .5, 1, 0)) }, uMap: { value: mapTex }, uOpen: { value: openTex }, uOpenReady: { value: 0 }, uTprof: { value: new Array(64).fill(5772) }
+      uCamDir: { value: V3(1, 0, 0) },
+      uForward: { value: V3(-1, 0, 0) },
+      uRight: { value: V3(0, 0, -1) },
+      uUp: { value: V3(0, 1, 0) },
+      uTanHalf: { value: 0.4 },
+      uAspect: { value: 1 },
+      uRadiusKm: { value: 696000 },
+      uAltitudeKm: { value: 1e6 },
+      uExposure: { value: 1 },
+      uTeff: { value: 5772 },
+      uRot: { value: 0 },
+      uFilter: { value: 3 },
+      uOccult: { value: 0 },
+      uMapReady: { value: 0 },
+      uBu: { value: 185 },
+      uBp: { value: 100 },
+      uHasEnv: { value: 1 },
+      uVol: { value: null },
+      uConv: { value: 1 },
+      uTMean: { value: new Array(24).fill(0.5) },
+      uBoxOn: { value: 0 },
+      uBoxKm: { value: 6000 },
+      uBoxP0: { value: V3(1, 0, 0) },
+      uBoxE1: { value: V3(0, 0, 1) },
+      uBoxE2: { value: V3(0, 1, 0) },
+      uARn: { value: 0 },
+      uARc: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0, 0, 0.03)) },
+      uARt: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 1, 0, -1)) },
+      uARs: { value: Array.from({ length: 4 }, () => new T.Vector4(1, 0.5, 1, 0)) },
+      uMap: { value: mapTex },
+      uOpen: { value: openTex },
+      uOpenReady: { value: 0 },
+      uTprof: { value: new Array(64).fill(5772) },
     };
-    const disc = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}', fragmentShader: DISC_FS, depthTest: false, depthWrite: false, toneMapped: false }));
-    disc.frustumCulled = false; scene.add(disc);
-    const lu = { uCam: { value: V3(3, 0, 0) }, uF: { value: V3(-1, 0, 0) }, uRt: { value: V3(0, 0, -1) }, uU: { value: V3(0, 1, 0) }, uTanHalf: { value: .4 }, uAspect: { value: 1 }, uRot: { value: 0 }, uPix: { value: .001 }, uFilter: { value: 3 }, uGain: { value: 1 }, uOccult: { value: 0 }, uExposure: { value: 1 }, uFl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 1, 0, 0)) } };
-    const loopMat = new T.ShaderMaterial({ uniforms: lu, vertexShader: LOOP_VS, fragmentShader: LOOP_FS, transparent: true, depthTest: false, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false, side: T.DoubleSide });
+    const disc = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        uniforms,
+        vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+        fragmentShader: DISC_FS,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    disc.frustumCulled = false;
+    scene.add(disc);
+    const lu = {
+      uCam: { value: V3(3, 0, 0) },
+      uF: { value: V3(-1, 0, 0) },
+      uRt: { value: V3(0, 0, -1) },
+      uU: { value: V3(0, 1, 0) },
+      uTanHalf: { value: 0.4 },
+      uAspect: { value: 1 },
+      uRot: { value: 0 },
+      uPix: { value: 0.001 },
+      uFilter: { value: 3 },
+      uGain: { value: 1 },
+      uOccult: { value: 0 },
+      uExposure: { value: 1 },
+      uFl: { value: Array.from({ length: 4 }, () => new T.Vector4(0, 1, 0, 0)) },
+    };
+    const loopMat = new T.ShaderMaterial({
+      uniforms: lu,
+      vertexShader: LOOP_VS,
+      fragmentShader: LOOP_FS,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      toneMapped: false,
+      side: T.DoubleSide,
+    });
     let loopMesh = null;
     // ---- volumetric star: one ray march through photosphere, chromosphere and corona (all from the simulation data) ----
-    const map8 = new T.DataTexture(new Uint8Array(NL * NB * 4), NL, NB, T.RGBAFormat, T.UnsignedByteType); map8.minFilter = map8.magFilter = T.LinearFilter; map8.wrapS = T.RepeatWrapping; map8.wrapT = T.ClampToEdgeWrapping; map8.unpackAlignment = 1; map8.needsUpdate = true;
-    const corTex = new T.Data3DTexture(new Uint8Array(256 * 128 * 48 * 4), 256, 128, 48); corTex.format = T.RGBAFormat; corTex.type = T.UnsignedByteType; corTex.minFilter = corTex.magFilter = T.LinearFilter; corTex.wrapS = T.RepeatWrapping; corTex.wrapT = corTex.wrapR = T.ClampToEdgeWrapping; corTex.unpackAlignment = 1; corTex.needsUpdate = true;
+    const map8 = new T.DataTexture(new Uint8Array(NL * NB * 4), NL, NB, T.RGBAFormat, T.UnsignedByteType);
+    map8.minFilter = map8.magFilter = T.LinearFilter;
+    map8.wrapS = T.RepeatWrapping;
+    map8.wrapT = T.ClampToEdgeWrapping;
+    map8.unpackAlignment = 1;
+    map8.needsUpdate = true;
+    const corTex = new T.Data3DTexture(new Uint8Array(256 * 128 * 48 * 4), 256, 128, 48);
+    corTex.format = T.RGBAFormat;
+    corTex.type = T.UnsignedByteType;
+    corTex.minFilter = corTex.magFilter = T.LinearFilter;
+    corTex.wrapS = T.RepeatWrapping;
+    corTex.wrapT = corTex.wrapR = T.ClampToEdgeWrapping;
+    corTex.unpackAlignment = 1;
+    corTex.needsUpdate = true;
     const corPrev = new T.Data3DTexture(new Uint8Array(256 * 128 * 48 * 4), 256, 128, 48);
-    corPrev.format=T.RGBAFormat;corPrev.type=T.UnsignedByteType;corPrev.minFilter=corPrev.magFilter=T.LinearFilter;
-    corPrev.wrapS=T.RepeatWrapping;corPrev.wrapT=corPrev.wrapR=T.ClampToEdgeWrapping;corPrev.unpackAlignment=1;corPrev.needsUpdate=true;
-    let corBlendStart=0; const corBlendDuration=12*3600;
+    corPrev.format = T.RGBAFormat;
+    corPrev.type = T.UnsignedByteType;
+    corPrev.minFilter = corPrev.magFilter = T.LinearFilter;
+    corPrev.wrapS = T.RepeatWrapping;
+    corPrev.wrapT = corPrev.wrapR = T.ClampToEdgeWrapping;
+    corPrev.unpackAlignment = 1;
+    corPrev.needsUpdate = true;
+    let corBlendStart = 0;
+    const corBlendDuration = 12 * 3600;
     const V4 = (a, b, c, d) => new T.Vector4(a, b, c, d);
     const U = {
-      uSurfaceLimb:{value:V3(.4,.6,.75)},uSurfaceConvection:{value:1},uSurfaceMagnetism:{value:0},
-      uWindAxis:{value:V3(0,1,0)},uWindConfinement:{value:0},uMolecularOpacity:{value:1},uSurfaceNoise:{value:null},
-      uDwarfClouds:{value:new T.Vector2(0,0)},uGravityDarkening:{value:new T.Vector2(0,0)},uCam: { value: V3(3, 0, 0) }, uF: { value: V3(-1, 0, 0) }, uRt: { value: V3(0, 0, -1) }, uU: { value: V3(0, 1, 0) }, uTan: { value: .4 }, uAsp: { value: 1 }, uPix: { value: .001 },
-      uContrast: { value: .15 }, uOccult: { value: 0 }, uSpotPen: {value: 80}, uSpotUmb: {value: 180}, uCentralT: {value: 1.57e7}, uPlasma: {value: 1}, uWind: {value: 0}, uWindCrossing: {value: 3600}, uWindPhase: {value: 0}, uTime: { value: 0 }, uRot: { value: 0 }, uH: { value: 1.9e-4 }, uG: { value: 1.4e-3 }, uTeff: { value: 5772 }, uFilter: { value: 0 }, uExp: { value: 0 }, uGT: { value: 600 }, uSeed: { value: .37 }, uDbg: { value: 0 }, uOff: { value: 0 }, uCorReady: { value: 0 },
-      uCellPhase: {value: V4(0,0,0,0)}, uTimeTex: {value: V4(0,0,0,0)}, uMacroDrift: {value: V3(0,0,0)}, uNoise: { value: null }, uCor: { value: corTex }, uCorPrev: {value:corPrev}, uCorBlend: {value:0}, uCorPhase: {value:0}, uCorElapsed: {value:0}, uMap: { value: map8 }, uRope: { value: Array.from({length:8},()=>V4(1,0,0,.03)) }, uRopeA: { value: Array.from({length:8},()=>V4(0,1,0,-1)) }, uRopeLife: { value: Array.from({length:8},()=>V4(0,1,0,0)) }, uRopeN: { value: 0 } };
-    let weather=null;
-    const FIELD_STEP_S=1800;
-    let ropeSamples=[],magneticReadyS=0,workerRequestedS=0;
-    let renderedAtS=0,frozenAtS=null,pausedTargetS=null;
-    function makePlasmaTexture(data,edge){
-      const tex=new T.Data3DTexture(data,edge,edge,edge);
-      tex.format=T.RGBAFormat;tex.type=T.UnsignedByteType;
-      tex.minFilter=tex.magFilter=T.LinearFilter;tex.unpackAlignment=1;tex.needsUpdate=true;
+      uSurfaceLimb: { value: V3(0.4, 0.6, 0.75) },
+      uSurfaceConvection: { value: 1 },
+      uSurfaceMagnetism: { value: 0 },
+      uWindAxis: { value: V3(0, 1, 0) },
+      uWindConfinement: { value: 0 },
+      uMolecularOpacity: { value: 1 },
+      uSurfaceNoise: { value: null },
+      uDwarfClouds: { value: new T.Vector2(0, 0) },
+      uGravityDarkening: { value: new T.Vector2(0, 0) },
+      uCam: { value: V3(3, 0, 0) },
+      uF: { value: V3(-1, 0, 0) },
+      uRt: { value: V3(0, 0, -1) },
+      uU: { value: V3(0, 1, 0) },
+      uTan: { value: 0.4 },
+      uAsp: { value: 1 },
+      uPix: { value: 0.001 },
+      uContrast: { value: 0.15 },
+      uOccult: { value: 0 },
+      uSpotPen: { value: 80 },
+      uSpotUmb: { value: 180 },
+      uCentralT: { value: 1.57e7 },
+      uPlasma: { value: 1 },
+      uWind: { value: 0 },
+      uWindCrossing: { value: 3600 },
+      uWindPhase: { value: 0 },
+      uTime: { value: 0 },
+      uRot: { value: 0 },
+      uH: { value: 1.9e-4 },
+      uG: { value: 1.4e-3 },
+      uTeff: { value: 5772 },
+      uFilter: { value: 0 },
+      uExp: { value: 0 },
+      uGT: { value: 600 },
+      uSeed: { value: 0.37 },
+      uDbg: { value: 0 },
+      uOff: { value: 0 },
+      uCorReady: { value: 0 },
+      uCellPhase: { value: V4(0, 0, 0, 0) },
+      uTimeTex: { value: V4(0, 0, 0, 0) },
+      uMacroDrift: { value: V3(0, 0, 0) },
+      uNoise: { value: null },
+      uCor: { value: corTex },
+      uCorPrev: { value: corPrev },
+      uCorBlend: { value: 0 },
+      uCorPhase: { value: 0 },
+      uCorElapsed: { value: 0 },
+      uMap: { value: map8 },
+      uRope: { value: Array.from({ length: 8 }, () => V4(1, 0, 0, 0.03)) },
+      uRopeA: { value: Array.from({ length: 8 }, () => V4(0, 1, 0, -1)) },
+      uRopeLife: { value: Array.from({ length: 8 }, () => V4(0, 1, 0, 0)) },
+      uRopeN: { value: 0 },
+    };
+    let weather = null;
+    const FIELD_STEP_S = 1800;
+    let ropeSamples = [],
+      magneticReadyS = 0,
+      workerRequestedS = 0;
+    let renderedAtS = 0,
+      frozenAtS = null,
+      pausedTargetS = null;
+    function makePlasmaTexture(data, edge) {
+      const tex = new T.Data3DTexture(data, edge, edge, edge);
+      tex.format = T.RGBAFormat;
+      tex.type = T.UnsignedByteType;
+      tex.minFilter = tex.magFilter = T.LinearFilter;
+      tex.unpackAlignment = 1;
+      tex.needsUpdate = true;
       return tex;
     }
-    const emptyPlasma=makePlasmaTexture(new Uint8Array(4),1);
-    const plasmaVolumes=Array(8).fill(emptyPlasma),uploadVersions=new Uint32Array(8);
-    U.uPlasmaVolume={value:plasmaVolumes};
-    U.uVolumeMin={value:Array.from({length:8},()=>V4(0,0,0,0))};
-    U.uVolumeSpan={value:Array.from({length:8},()=>V4(1,1,1,0))};
-    U.uVolumeShape={value:Array.from({length:8},()=>V4(0,0,0,0))};
-    U.uEjecta={value:Array.from({length:8},()=>V4(0,0,0,0))};
-    U.uEjectaCenter={value:Array.from({length:8},()=>V4(0,0,0,0))};
-    U.uEjectaAxis={value:Array.from({length:8},()=>V4(0,0,0,0))};
-    U.uEjectaShape={value:Array.from({length:8},()=>new T.Vector2(1,0))};
-    const strandTex=new T.DataTexture(new Float32Array(204*8*4),204,8,T.RGBAFormat,T.FloatType);
-    strandTex.minFilter=strandTex.magFilter=T.NearestFilter;strandTex.needsUpdate=true;
-    const strandPlasmaTex=new T.DataTexture(new Float32Array(204*8*4),204,8,T.RGBAFormat,T.FloatType);
-    strandPlasmaTex.minFilter=strandPlasmaTex.magFilter=T.NearestFilter;strandPlasmaTex.needsUpdate=true;
-    U.uStrandPlasma={value:strandPlasmaTex};
-    const surfaceTex=new T.DataTexture(new Float32Array(64*32*4),64,32,T.RGBAFormat,T.FloatType);
-    surfaceTex.minFilter=surfaceTex.magFilter=T.LinearFilter;surfaceTex.wrapS=T.RepeatWrapping;surfaceTex.needsUpdate=true;
-    U.uStrands={value:strandTex};U.uSurfaceState={value:surfaceTex};
-    U.uThermal={value:Array.from({length:8},()=>V4(0,0,0,0))};
-    const volMat = new T.RawShaderMaterial({ glslVersion: T.GLSL3, uniforms: U, vertexShader: NEW_VS_SRC, fragmentShader: DISC_FS, depthTest: false, depthWrite: false });
-    const supportsHDR=renderer.extensions.has('EXT_color_buffer_float');
-    U.uHDROutput={value:0};
-    let lowRT=null,glareHorizontal=null,glareVertical=null;
-    const screenPass={
-      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
-      depthTest:false,depthWrite:false,toneMapped:false
+    const emptyPlasma = makePlasmaTexture(new Uint8Array(4), 1);
+    const plasmaVolumes = Array(8).fill(emptyPlasma),
+      uploadVersions = new Uint32Array(8);
+    U.uPlasmaVolume = { value: plasmaVolumes };
+    U.uVolumeMin = { value: Array.from({ length: 8 }, () => V4(0, 0, 0, 0)) };
+    U.uVolumeSpan = { value: Array.from({ length: 8 }, () => V4(1, 1, 1, 0)) };
+    U.uVolumeShape = { value: Array.from({ length: 8 }, () => V4(0, 0, 0, 0)) };
+    U.uEjecta = { value: Array.from({ length: 8 }, () => V4(0, 0, 0, 0)) };
+    U.uEjectaCenter = { value: Array.from({ length: 8 }, () => V4(0, 0, 0, 0)) };
+    U.uEjectaAxis = { value: Array.from({ length: 8 }, () => V4(0, 0, 0, 0)) };
+    U.uEjectaShape = { value: Array.from({ length: 8 }, () => new T.Vector2(1, 0)) };
+    const strandTex = new T.DataTexture(new Float32Array(204 * 8 * 4), 204, 8, T.RGBAFormat, T.FloatType);
+    strandTex.minFilter = strandTex.magFilter = T.NearestFilter;
+    strandTex.needsUpdate = true;
+    const strandPlasmaTex = new T.DataTexture(
+      new Float32Array(204 * 8 * 4),
+      204,
+      8,
+      T.RGBAFormat,
+      T.FloatType,
+    );
+    strandPlasmaTex.minFilter = strandPlasmaTex.magFilter = T.NearestFilter;
+    strandPlasmaTex.needsUpdate = true;
+    U.uStrandPlasma = { value: strandPlasmaTex };
+    const surfaceTex = new T.DataTexture(new Float32Array(64 * 32 * 4), 64, 32, T.RGBAFormat, T.FloatType);
+    surfaceTex.minFilter = surfaceTex.magFilter = T.LinearFilter;
+    surfaceTex.wrapS = T.RepeatWrapping;
+    surfaceTex.needsUpdate = true;
+    U.uStrands = { value: strandTex };
+    U.uSurfaceState = { value: surfaceTex };
+    U.uThermal = { value: Array.from({ length: 8 }, () => V4(0, 0, 0, 0)) };
+    const volMat = new T.RawShaderMaterial({
+      glslVersion: T.GLSL3,
+      uniforms: U,
+      vertexShader: NEW_VS_SRC,
+      fragmentShader: DISC_FS,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const supportsHDR = renderer.extensions.has('EXT_color_buffer_float');
+    U.uHDROutput = { value: 0 };
+    let lowRT = null,
+      glareHorizontal = null,
+      glareVertical = null;
+    const screenPass = {
+      vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
     };
-    const glareMat=new T.ShaderMaterial({...screenPass,uniforms:{
-      tex:{value:null},axis:{value:new T.Vector2()},extract:{value:0}
-    },fragmentShader:`
+    const glareMat = new T.ShaderMaterial({
+      ...screenPass,
+      uniforms: {
+        tex: { value: null },
+        axis: { value: new T.Vector2() },
+        extract: { value: 0 },
+      },
+      fragmentShader: `
       uniform sampler2D tex;uniform vec2 axis;uniform float extract;varying vec2 vUv;
       vec3 signal(vec2 offset){
         vec3 light=texture2D(tex,clamp(vUv+axis*offset.x,vec2(0.0),vec2(1.0))).rgb;
@@ -743,10 +1122,17 @@ float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719))+seed)*43758
         light+=(signal(vec2(3.24))+signal(vec2(-3.24)))*.108;
         light+=(signal(vec2(5.08))+signal(vec2(-5.08)))*.033;
         gl_FragColor=vec4(light,1.0);
-      }`});
-    const blitMat=new T.ShaderMaterial({...screenPass,uniforms:{
-      tex:{value:null},glare:{value:null},hdr:{value:0},glareStrength:{value:0}
-    },fragmentShader:`
+      }`,
+    });
+    const blitMat = new T.ShaderMaterial({
+      ...screenPass,
+      uniforms: {
+        tex: { value: null },
+        glare: { value: null },
+        hdr: { value: 0 },
+        glareStrength: { value: 0 },
+      },
+      fragmentShader: `
       uniform sampler2D tex,glare;uniform float hdr,glareStrength;varying vec2 vUv;
       void main(){
         vec3 light=texture2D(tex,vUv).rgb;
@@ -763,390 +1149,892 @@ float hh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719))+seed)*43758
           light=pow(clamp(light,0.0,1.0),vec3(1.0/2.2));
         }
         gl_FragColor=vec4(light,1.0);
-      }`});
-    const makeStarTarget=(w,h)=>new T.WebGLRenderTarget(w,h,{
-      type:supportsHDR?T.HalfFloatType:T.UnsignedByteType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,
-      depthBuffer:false,stencilBuffer:false
+      }`,
     });
-    const bscene = new T.Scene(), bquad = new T.Mesh(new T.PlaneGeometry(2, 2), blitMat); bquad.frustumCulled = false; bscene.add(bquad);
-    const vscene = new T.Scene(), vquad = new T.Mesh(new T.PlaneGeometry(2, 2), volMat); vquad.frustumCulled = false; vscene.add(vquad);
-    root.__starU = uniforms; root.__starVU = U;
-    const lagNotice=document.createElement('div'); lagNotice.id='starWeatherLag';
-    lagNotice.style.cssText='display:none;position:absolute;top:12px;right:12px;z-index:4;padding:7px 10px;border:1px solid #8a6a35;border-radius:5px;background:#191710dd;color:#f7d99d;font:11px system-ui;pointer-events:none';
+    const makeStarTarget = (w, h) =>
+      new T.WebGLRenderTarget(w, h, {
+        type: supportsHDR ? T.HalfFloatType : T.UnsignedByteType,
+        minFilter: T.LinearFilter,
+        magFilter: T.LinearFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      });
+    const bscene = new T.Scene(),
+      bquad = new T.Mesh(new T.PlaneGeometry(2, 2), blitMat);
+    bquad.frustumCulled = false;
+    bscene.add(bquad);
+    const vscene = new T.Scene(),
+      vquad = new T.Mesh(new T.PlaneGeometry(2, 2), volMat);
+    vquad.frustumCulled = false;
+    vscene.add(vquad);
+    root.__starU = uniforms;
+    root.__starVU = U;
+    const lagNotice = document.createElement('div');
+    lagNotice.id = 'starWeatherLag';
+    lagNotice.style.cssText =
+      'display:none;position:absolute;top:12px;right:12px;z-index:4;padding:7px 10px;border:1px solid #8a6a35;border-radius:5px;background:#191710dd;color:#f7d99d;font:11px system-ui;pointer-events:none';
     document.getElementById('stage').appendChild(lagNotice);
-    const eventNotice=document.createElement('div'); eventNotice.id='starEventNotice';
-    eventNotice.style.cssText='display:none;position:absolute;top:42px;right:12px;z-index:4;padding:7px 10px;border:1px solid #b87341;border-radius:5px;background:#23150ddd;color:#ffd2a9;font:11px system-ui;pointer-events:none';
+    const eventNotice = document.createElement('div');
+    eventNotice.id = 'starEventNotice';
+    eventNotice.style.cssText =
+      'display:none;position:absolute;top:42px;right:12px;z-index:4;padding:7px 10px;border:1px solid #b87341;border-radius:5px;background:#23150ddd;color:#ffd2a9;font:11px system-ui;pointer-events:none';
     document.getElementById('stage').appendChild(eventNotice);
-    let ropes = [], conv = null, convFailed = false, boxAnchor = null, meanCount = 0, meansDone = false, worker = null, key = null, simTime = 0, lastWall = performance.now(), timeScale = 1, workerAccum = 0, lastWorkerSend = 0, pausedAdvance = false, workerEpoch = 0, stats = { spots: 0, loops: 0, cyclePhase: 0 }, model = null, pending = false;
+    let ropes = [],
+      conv = null,
+      convFailed = false,
+      boxAnchor = null,
+      meanCount = 0,
+      meansDone = false,
+      worker = null,
+      key = null,
+      simTime = 0,
+      lastWall = performance.now(),
+      timeScale = 1,
+      workerAccum = 0,
+      lastWorkerSend = 0,
+      pausedAdvance = false,
+      workerEpoch = 0,
+      stats = { spots: 0, loops: 0, cyclePhase: 0 },
+      model = null,
+      pending = false;
     function buildLoops(L) {
-      if (loopMesh) { scene.remove(loopMesh); loopMesh.geometry.dispose(); loopMesh = null; }
-      const nL = L.S.length - 1; let nv = 0; for (let i = 0; i < nL; i++) nv += (L.S[i + 1] - L.S[i]) * 2;
-      const C = new Float32Array(nv * 3), Tg = new Float32Array(nv * 3), Sd = new Float32Array(nv), Pa = new Float32Array(nv * 3), idx = [];
+      if (loopMesh) {
+        scene.remove(loopMesh);
+        loopMesh.geometry.dispose();
+        loopMesh = null;
+      }
+      const nL = L.S.length - 1;
+      let nv = 0;
+      for (let i = 0; i < nL; i++) nv += (L.S[i + 1] - L.S[i]) * 2;
+      const C = new Float32Array(nv * 3),
+        Tg = new Float32Array(nv * 3),
+        Sd = new Float32Array(nv),
+        Pa = new Float32Array(nv * 3),
+        idx = [];
       let v = 0;
       for (let i = 0; i < nL; i++) {
-        const a = L.S[i], b = L.S[i + 1], start = v;
+        const a = L.S[i],
+          b = L.S[i + 1],
+          start = v;
         for (let k = a; k < b; k++) {
-          const kp = Math.max(a, k - 1), kn = Math.min(b - 1, k + 1);
+          const kp = Math.max(a, k - 1),
+            kn = Math.min(b - 1, k + 1);
           for (let s = 0; s < 2; s++) {
-            for (let j = 0; j < 3; j++) { C[v * 3 + j] = L.P[k * 3 + j]; Tg[v * 3 + j] = L.P[kn * 3 + j] - L.P[kp * 3 + j]; Pa[v * 3 + j] = L.Q[k * 3 + j]; }
-            Sd[v] = s ? 1 : -1; v++;
+            for (let j = 0; j < 3; j++) {
+              C[v * 3 + j] = L.P[k * 3 + j];
+              Tg[v * 3 + j] = L.P[kn * 3 + j] - L.P[kp * 3 + j];
+              Pa[v * 3 + j] = L.Q[k * 3 + j];
+            }
+            Sd[v] = s ? 1 : -1;
+            v++;
           }
-          if (k < b - 1) { const q = start + (k - a) * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); }
+          if (k < b - 1) {
+            const q = start + (k - a) * 2;
+            idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+          }
         }
       }
       const g = new T.BufferGeometry();
-      g.setAttribute('aC', new T.BufferAttribute(C, 3)); g.setAttribute('aT', new T.BufferAttribute(Tg, 3)); g.setAttribute('aSide', new T.BufferAttribute(Sd, 1)); g.setAttribute('aPar', new T.BufferAttribute(Pa, 3));
-      g.setAttribute('position', new T.BufferAttribute(C, 3)); g.setIndex(idx);
-      loopMesh = new T.Mesh(g, loopMat); loopMesh.frustumCulled = false; scene.add(loopMesh); stats.loops = nL; stats.openLines = L.open;
+      g.setAttribute('aC', new T.BufferAttribute(C, 3));
+      g.setAttribute('aT', new T.BufferAttribute(Tg, 3));
+      g.setAttribute('aSide', new T.BufferAttribute(Sd, 1));
+      g.setAttribute('aPar', new T.BufferAttribute(Pa, 3));
+      g.setAttribute('position', new T.BufferAttribute(C, 3));
+      g.setIndex(idx);
+      loopMesh = new T.Mesh(g, loopMat);
+      loopMesh.frustumCulled = false;
+      scene.add(loopMesh);
+      stats.loops = nL;
+      stats.openLines = L.open;
     }
-    let coronaWorker=null,coronaParams=null,coronaFields=[],coronaPending=false,coronaResult=null;
-    let coronaAppliedS=-1,coronaSampleS=0;
-    function resetCorona(){
-      coronaWorker?.terminate();coronaWorker=null;
-      coronaFields=[];coronaResult=null;coronaPending=false;coronaAppliedS=-1;coronaSampleS=0;
+    let coronaWorker = null,
+      coronaParams = null,
+      coronaFields = [],
+      coronaPending = false,
+      coronaResult = null;
+    let coronaAppliedS = -1,
+      coronaSampleS = 0;
+    function resetCorona() {
+      coronaWorker?.terminate();
+      coronaWorker = null;
+      coronaFields = [];
+      coronaResult = null;
+      coronaPending = false;
+      coronaAppliedS = -1;
+      coronaSampleS = 0;
     }
-    function updateCorona(time,wanted){
-      if(!wanted||!coronaParams)return;
-      if(coronaResult&&coronaResult.simT<=time){
-        const {cor,simT}=coronaResult;
-        const alpha=Math.max(0,Math.min(1,(time-corBlendStart)/corBlendDuration));
-        const old=corPrev.image.data,target=corTex.image.data;
-        if(U.uCorReady.value<.5)corPrev.image.data=cor;
-        else if(alpha===1)corPrev.image.data=target;
-        else for(let i=0;i<old.length;i++)old[i]=Math.round(old[i]+(target[i]-old[i])*alpha);
-        corPrev.needsUpdate=true;corTex.image.data=cor;corTex.needsUpdate=true;
-        corBlendStart=time;coronaAppliedS=simT;coronaSampleS=simT;U.uCorReady.value=1;
-        coronaResult=null;
+    function updateCorona(time, wanted) {
+      if (!wanted || !coronaParams) return;
+      if (coronaResult && coronaResult.simT <= time) {
+        const { cor, simT } = coronaResult;
+        const alpha = Math.max(0, Math.min(1, (time - corBlendStart) / corBlendDuration));
+        const old = corPrev.image.data,
+          target = corTex.image.data;
+        if (U.uCorReady.value < 0.5) corPrev.image.data = cor;
+        else if (alpha === 1) corPrev.image.data = target;
+        else for (let i = 0; i < old.length; i++) old[i] = Math.round(old[i] + (target[i] - old[i]) * alpha);
+        corPrev.needsUpdate = true;
+        corTex.image.data = cor;
+        corTex.needsUpdate = true;
+        corBlendStart = time;
+        coronaAppliedS = simT;
+        coronaSampleS = simT;
+        U.uCorReady.value = 1;
+        coronaResult = null;
       }
-      if(coronaPending||coronaResult)return;
-      const frame=coronaFields.findLast(item=>item.field.simT<=time&&item.field.simT>coronaAppliedS);
-      if(!frame)return;
-      if(!coronaWorker){
-        const epoch=workerEpoch,url=URL.createObjectURL(new Blob([workerSource()],{type:'text/javascript'}));
-        try {coronaWorker=new Worker(url);} finally {URL.revokeObjectURL(url);}
-        coronaWorker.onmessage=({data})=>{
-          if(epoch!==workerEpoch)return;
-          coronaPending=false;coronaResult=data;
-        };
-        coronaWorker.onerror=e=>{
-          if(epoch!==workerEpoch)return;
-          coronaPending=false;coronaFields=[];coronaWorker.terminate();coronaWorker=null;
-          root.__starSimErr=String(e.message||e);
-        };
-      }
-      coronaPending=true;
-      coronaWorker.postMessage({type:'render-corona',p:coronaParams,...frame});
-    }
-    const magneticMaps=[];
-    function updateMagneticMap(st,time){
-      const available=magneticMaps.findLastIndex(message=>message.simT<=time);
-      if(available<0)return;
-      const m=magneticMaps[available];
-      magneticMaps.splice(0,available+1);
-      stats.mapAtSim=m.simT;
-        mapTex.image.data.set(m.map); mapTex.needsUpdate = true; uniforms.uMapReady.value = 1; stats.cyclePhase = m.stats.phase; stats.polarN = m.stats.polarN; stats.meanAbsB = m.stats.meanAbsB; stats.simDays = m.t / 86400;
-        {
-          // Determine a surface-area weighted percentile of the signed field.
-          // The coarse SFT field is not a resolved sunspot field; scale its
-          // contrast so the model's activity-dependent coverage stays bounded.
-          if(!(st.activity.spotFraction>0)){
-            map8.image.data.fill(0);map8.needsUpdate=true;
-            stats.spotMapCoverage=0;stats.spotModelCoverage=st.activity.spotFraction;
-          } else {
-          const mp=m.map,b8=map8.image.data,bins=new Float64Array(512);
-          let maxB=0; for(let q=0;q<mp.length;q++)maxB=Math.max(maxB,Math.abs(mp[q]));
-          const denom=Math.max(maxB,1e-9); let total=0;
-          for(let j=0;j<NB;j++){const w=Math.cos(-Math.PI/2+(j+.5)*Math.PI/NB);for(let i=0;i<NL;i++){const v=Math.abs(mp[j*NL+i]);bins[Math.min(511,Math.floor(v/denom*511))]+=w;total+=w;}}
-          const quant=f=>{let n=0;for(let i=511;i>=0;i--){n+=bins[i];if(n>=total*f)return (i+.5)/511*denom;}return 0;};
-          const cover=Math.max(.0002,Math.min(.25,st.activity.spotFraction||.0002));
-          const scale=1500/Math.max(quant(.0001),100), pen=quant(cover)*scale, umb=quant(cover*.55)*scale;
-          U.uSpotPen.value=Math.max(35,Math.min(1250,pen)); U.uSpotUmb.value=Math.max(U.uSpotPen.value+10,Math.min(1450,umb));
-          let covered=0;
-          const smooth=(lo,hi,x)=>{const t=Math.max(0,Math.min(1,(x-lo)/(hi-lo)));return t*t*(3-2*t);};
-          for(let j=0;j<NB;j++){const weight=Math.cos(-Math.PI/2+(j+.5)*Math.PI/NB);for(let i=0;i<NL;i++){
-            const q=j*NL+i,offset=q*4,field=Math.abs(mp[q]);
-            const west=mp[j*NL+(i+NL-1)%NL],east=mp[j*NL+(i+1)%NL];
-            const south=mp[Math.max(0,j-1)*NL+i],north=mp[Math.min(NB-1,j+1)*NL+i];
-            const gradient=.5*(Math.abs(east-west)+Math.abs(north-south));
-            b8[offset]=Math.min(255,Math.round(field*scale/1500*255));
-            b8[offset+1]=Math.min(255,Math.round(Math.log1p(field*.5)*62.02));
-            b8[offset+2]=Math.min(255,Math.round(Math.log1p(gradient*.1)*94.17));
-            const B=b8[offset]*1500/255, um=smooth(U.uSpotUmb.value*.85,U.uSpotUmb.value*1.05,B), pe=smooth(U.uSpotPen.value*.85,U.uSpotPen.value*1.05,B);
-            covered+=weight*(um+pe*(1-um));
-          }}
-          stats.spotMapCoverage=covered/total;stats.spotModelCoverage=st.activity.spotFraction;
-          map8.needsUpdate=true;
-          }
+      if (coronaPending || coronaResult) return;
+      const frame = coronaFields.findLast(
+        (item) => item.field.simT <= time && item.field.simT > coronaAppliedS,
+      );
+      if (!frame) return;
+      if (!coronaWorker) {
+        const epoch = workerEpoch,
+          url = URL.createObjectURL(new Blob([workerSource()], { type: 'text/javascript' }));
+        try {
+          coronaWorker = new Worker(url);
+        } finally {
+          URL.revokeObjectURL(url);
         }
+        coronaWorker.onmessage = ({ data }) => {
+          if (epoch !== workerEpoch) return;
+          coronaPending = false;
+          coronaResult = data;
+        };
+        coronaWorker.onerror = (e) => {
+          if (epoch !== workerEpoch) return;
+          coronaPending = false;
+          coronaFields = [];
+          coronaWorker.terminate();
+          coronaWorker = null;
+          root.__starSimErr = String(e.message || e);
+        };
+      }
+      coronaPending = true;
+      coronaWorker.postMessage({ type: 'render-corona', p: coronaParams, ...frame });
+    }
+    const magneticMaps = [];
+    function updateMagneticMap(st, time) {
+      const available = magneticMaps.findLastIndex((message) => message.simT <= time);
+      if (available < 0) return;
+      const m = magneticMaps[available];
+      magneticMaps.splice(0, available + 1);
+      stats.mapAtSim = m.simT;
+      mapTex.image.data.set(m.map);
+      mapTex.needsUpdate = true;
+      uniforms.uMapReady.value = 1;
+      stats.cyclePhase = m.stats.phase;
+      stats.polarN = m.stats.polarN;
+      stats.meanAbsB = m.stats.meanAbsB;
+      stats.simDays = m.t / 86400;
+      {
+        // Determine a surface-area weighted percentile of the signed field.
+        // The coarse SFT field is not a resolved sunspot field; scale its
+        // contrast so the model's activity-dependent coverage stays bounded.
+        if (!(st.activity.spotFraction > 0)) {
+          map8.image.data.fill(0);
+          map8.needsUpdate = true;
+          stats.spotMapCoverage = 0;
+          stats.spotModelCoverage = st.activity.spotFraction;
+        } else {
+          const mp = m.map,
+            b8 = map8.image.data,
+            bins = new Float64Array(512);
+          let maxB = 0;
+          for (let q = 0; q < mp.length; q++) maxB = Math.max(maxB, Math.abs(mp[q]));
+          const denom = Math.max(maxB, 1e-9);
+          let total = 0;
+          for (let j = 0; j < NB; j++) {
+            const w = Math.cos(-Math.PI / 2 + ((j + 0.5) * Math.PI) / NB);
+            for (let i = 0; i < NL; i++) {
+              const v = Math.abs(mp[j * NL + i]);
+              bins[Math.min(511, Math.floor((v / denom) * 511))] += w;
+              total += w;
+            }
+          }
+          const quant = (f) => {
+            let n = 0;
+            for (let i = 511; i >= 0; i--) {
+              n += bins[i];
+              if (n >= total * f) return ((i + 0.5) / 511) * denom;
+            }
+            return 0;
+          };
+          const cover = Math.max(0.0002, Math.min(0.25, st.activity.spotFraction || 0.0002));
+          const scale = 1500 / Math.max(quant(0.0001), 100),
+            pen = quant(cover) * scale,
+            umb = quant(cover * 0.55) * scale;
+          U.uSpotPen.value = Math.max(35, Math.min(1250, pen));
+          U.uSpotUmb.value = Math.max(U.uSpotPen.value + 10, Math.min(1450, umb));
+          let covered = 0;
+          const smooth = (lo, hi, x) => {
+            const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
+            return t * t * (3 - 2 * t);
+          };
+          for (let j = 0; j < NB; j++) {
+            const weight = Math.cos(-Math.PI / 2 + ((j + 0.5) * Math.PI) / NB);
+            for (let i = 0; i < NL; i++) {
+              const q = j * NL + i,
+                offset = q * 4,
+                field = Math.abs(mp[q]);
+              const west = mp[j * NL + ((i + NL - 1) % NL)],
+                east = mp[j * NL + ((i + 1) % NL)];
+              const south = mp[Math.max(0, j - 1) * NL + i],
+                north = mp[Math.min(NB - 1, j + 1) * NL + i];
+              const gradient = 0.5 * (Math.abs(east - west) + Math.abs(north - south));
+              b8[offset] = Math.min(255, Math.round(((field * scale) / 1500) * 255));
+              b8[offset + 1] = Math.min(255, Math.round(Math.log1p(field * 0.5) * 62.02));
+              b8[offset + 2] = Math.min(255, Math.round(Math.log1p(gradient * 0.1) * 94.17));
+              const B = (b8[offset] * 1500) / 255,
+                um = smooth(U.uSpotUmb.value * 0.85, U.uSpotUmb.value * 1.05, B),
+                pe = smooth(U.uSpotPen.value * 0.85, U.uSpotPen.value * 1.05, B);
+              covered += weight * (um + pe * (1 - um));
+            }
+          }
+          stats.spotMapCoverage = covered / total;
+          stats.spotModelCoverage = st.activity.spotFraction;
+          map8.needsUpdate = true;
+        }
+      }
     }
     function start(st) {
-      magneticMaps.length=0;
-      resetCorona();coronaParams=null;
-      const epoch=++workerEpoch; pausedAdvance=false;ropeSamples=[];magneticReadyS=0;workerRequestedS=0;
-      renderedAtS=0;frozenAtS=null;pausedTargetS=null;
+      magneticMaps.length = 0;
+      resetCorona();
+      coronaParams = null;
+      const epoch = ++workerEpoch;
+      pausedAdvance = false;
+      ropeSamples = [];
+      magneticReadyS = 0;
+      workerRequestedS = 0;
+      renderedAtS = 0;
+      frozenAtS = null;
+      pausedTargetS = null;
       weather?.dispose();
-      for(const tex of plasmaVolumes)if(tex!==emptyPlasma)tex.dispose();
-      plasmaVolumes.fill(emptyPlasma);uploadVersions.fill(0);
-      weather=createStellarWeather(st);strandTex.image.data=weather.points;strandPlasmaTex.image.data=weather.plasma;surfaceTex.image.data=weather.heat;
-      if (worker) { worker.terminate(); worker = null; }
-      pending = false; workerAccum = 0; lastWorkerSend = 0; simTime = 0; ropes = []; stats.erupting=0; stats.backlogDays=0; stats.spotMapCoverage=null; stats.spotModelCoverage=st.activity.spotFraction; stats.mapAtSim=null;
-      map8.image.data.fill(0); map8.needsUpdate = true; corTex.image.data.fill(0); corTex.needsUpdate = true; corPrev.image.data.fill(0);corPrev.needsUpdate=true;corBlendStart=0;U.uCorBlend.value=0; U.uCorReady.value=0;
-      uniforms.uMapReady.value = 0; if (loopMesh) { scene.remove(loopMesh); loopMesh = null; }
-      const src = workerSource(); if (!src) { root.__starSimErr = 'no worker source'; return; }
-      const a = st.activity, lx = Math.max(a.xrayToBol || 1e-9, 1e-9), act = a.hasConvectiveEnvelope&&!st.brownDwarf ? Math.min(12, Math.max(.08, Math.sqrt(lx / 6e-7))) : 0;
-      const p = { radiusM: st.radiusM, periodD: st.rotation.periodD, differential: st.rotation.differential, activity: act, cycleYears: a.cycleYears || null, seed: st.seed, polarG: a.hasConvectiveEnvelope ? 8 * Math.min(3, Math.sqrt(act)) : (a.fossilField ? 300 : 1), cycleStart: .28 + .15 * ((st.seed % 97) / 97), merid: 11 * Math.min(1, st.radiusM / 6.957e8), eta: 2.5e8 * Math.pow(st.radiusM / 6.957e8, 1) };
-      try { const workerUrl=URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); try { worker = new Worker(workerUrl); } finally { URL.revokeObjectURL(workerUrl); } } catch (e) { root.__starSimErr = String(e); return; }
-      worker.onmessage = e => {
-        if(epoch!==workerEpoch)return;
-        const m = e.data; pending = false;
-        if(m.type==='idle'){stats.backlogDays=(m.backlogS||0)/86400;if(magneticReadyS>=simTime)pausedAdvance=false;return;}
-        stats.backlogDays=(m.backlogS||0)/86400;
-        if(m.coronaField){
-          coronaFields.push({field:m.coronaField,map:m.map});
-          if(coronaFields.length>2)coronaFields.shift();
-        }
-        const priorAges=new Map(ropes.filter(r=>r.state==='erupt').map(r=>[r.seed,r.age+Math.max(0,simTime-(stats.messageAtSim??simTime))]));ropes=(m.ropes||[]).map(r=>{if(r.state!=='erupt')return r;const lag=!r.manual&&Number.isFinite(m.simT)?Math.max(0,simTime-m.simT):0;return {...r,age:Math.max(r.age+lag,priorAges.get(r.seed)||0)};});if(Number.isFinite(m.simT)){
-          magneticReadyS=Math.max(magneticReadyS,m.simT);
-          magneticMaps.push(m);
-          if(magneticMaps.length>2)magneticMaps.shift();
-          for(const sample of m.fieldSamples||[])ropeSamples.push(...sample);
-          for(const r of ropes)ropeSamples.push(r.manual&&r.state==='erupt'
-            ? {...r,manualReleaseS:r.releaseS} : r);
-          if(magneticReadyS>=simTime)pausedAdvance=false;
-        }
-        stats.messageAtSim = simTime; stats.ropes = ropes.length; stats.eruptions = m.eruptions; stats.erupting = ropes.filter(r => r.state === 'erupt' && r.age < 3*3600).length;
+      for (const tex of plasmaVolumes) if (tex !== emptyPlasma) tex.dispose();
+      plasmaVolumes.fill(emptyPlasma);
+      uploadVersions.fill(0);
+      weather = createStellarWeather(st);
+      strandTex.image.data = weather.points;
+      strandPlasmaTex.image.data = weather.plasma;
+      surfaceTex.image.data = weather.heat;
+      if (worker) {
+        worker.terminate();
+        worker = null;
+      }
+      pending = false;
+      workerAccum = 0;
+      lastWorkerSend = 0;
+      simTime = 0;
+      ropes = [];
+      stats.erupting = 0;
+      stats.backlogDays = 0;
+      stats.spotMapCoverage = null;
+      stats.spotModelCoverage = st.activity.spotFraction;
+      stats.mapAtSim = null;
+      map8.image.data.fill(0);
+      map8.needsUpdate = true;
+      corTex.image.data.fill(0);
+      corTex.needsUpdate = true;
+      corPrev.image.data.fill(0);
+      corPrev.needsUpdate = true;
+      corBlendStart = 0;
+      U.uCorBlend.value = 0;
+      U.uCorReady.value = 0;
+      uniforms.uMapReady.value = 0;
+      if (loopMesh) {
+        scene.remove(loopMesh);
+        loopMesh = null;
+      }
+      const src = workerSource();
+      if (!src) {
+        root.__starSimErr = 'no worker source';
+        return;
+      }
+      const a = st.activity,
+        lx = Math.max(a.xrayToBol || 1e-9, 1e-9),
+        act =
+          a.hasConvectiveEnvelope && !st.brownDwarf ? Math.min(12, Math.max(0.08, Math.sqrt(lx / 6e-7))) : 0;
+      const p = {
+        radiusM: st.radiusM,
+        periodD: st.rotation.periodD,
+        differential: st.rotation.differential,
+        activity: act,
+        cycleYears: a.cycleYears || null,
+        seed: st.seed,
+        polarG: a.hasConvectiveEnvelope ? 8 * Math.min(3, Math.sqrt(act)) : a.fossilField ? 300 : 1,
+        cycleStart: 0.28 + 0.15 * ((st.seed % 97) / 97),
+        merid: 11 * Math.min(1, st.radiusM / 6.957e8),
+        eta: 2.5e8 * Math.pow(st.radiusM / 6.957e8, 1),
       };
-      worker.onerror = e => { if(epoch===workerEpoch)root.__starSimErr = String(e.message || e); };
-      coronaParams=p;worker.postMessage({ type: 'init', p });
+      try {
+        const workerUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+        try {
+          worker = new Worker(workerUrl);
+        } finally {
+          URL.revokeObjectURL(workerUrl);
+        }
+      } catch (e) {
+        root.__starSimErr = String(e);
+        return;
+      }
+      worker.onmessage = (e) => {
+        if (epoch !== workerEpoch) return;
+        const m = e.data;
+        pending = false;
+        if (m.type === 'idle') {
+          stats.backlogDays = (m.backlogS || 0) / 86400;
+          if (magneticReadyS >= simTime) pausedAdvance = false;
+          return;
+        }
+        stats.backlogDays = (m.backlogS || 0) / 86400;
+        if (m.coronaField) {
+          coronaFields.push({ field: m.coronaField, map: m.map });
+          if (coronaFields.length > 2) coronaFields.shift();
+        }
+        const priorAges = new Map(
+          ropes
+            .filter((r) => r.state === 'erupt')
+            .map((r) => [r.seed, r.age + Math.max(0, simTime - (stats.messageAtSim ?? simTime))]),
+        );
+        ropes = (m.ropes || []).map((r) => {
+          if (r.state !== 'erupt') return r;
+          const lag = !r.manual && Number.isFinite(m.simT) ? Math.max(0, simTime - m.simT) : 0;
+          return { ...r, age: Math.max(r.age + lag, priorAges.get(r.seed) || 0) };
+        });
+        if (Number.isFinite(m.simT)) {
+          magneticReadyS = Math.max(magneticReadyS, m.simT);
+          magneticMaps.push(m);
+          if (magneticMaps.length > 2) magneticMaps.shift();
+          for (const sample of m.fieldSamples || []) ropeSamples.push(...sample);
+          for (const r of ropes)
+            ropeSamples.push(r.manual && r.state === 'erupt' ? { ...r, manualReleaseS: r.releaseS } : r);
+          if (magneticReadyS >= simTime) pausedAdvance = false;
+        }
+        stats.messageAtSim = simTime;
+        stats.ropes = ropes.length;
+        stats.eruptions = m.eruptions;
+        stats.erupting = ropes.filter((r) => r.state === 'erupt' && r.age < 3 * 3600).length;
+      };
+      worker.onerror = (e) => {
+        if (epoch === workerEpoch) root.__starSimErr = String(e.message || e);
+      };
+      coronaParams = p;
+      worker.postMessage({ type: 'init', p });
       // Interior display uses the profile's radial approximation; the optional 1D solver is not run synchronously here.
     }
     function render(rend, o) {
-      const st = o.star, now = performance.now(), dtw = Math.max(0, (now - lastWall) / 1000); lastWall = now;
-      const k = st.seed + '|' + st.massSun + '|' + st.ageGyr + '|' + st.metallicityFeH; const changed = k !== key; if (changed) { key = k; start(st); }
-      const dts = changed ? 0 : dtw * timeScale; simTime += dts;
+      const st = o.star,
+        now = performance.now(),
+        dtw = Math.max(0, (now - lastWall) / 1000);
+      lastWall = now;
+      const k = st.seed + '|' + st.massSun + '|' + st.ageGyr + '|' + st.metallicityFeH;
+      const changed = k !== key;
+      if (changed) {
+        key = k;
+        start(st);
+      }
+      const dts = changed ? 0 : dtw * timeScale;
+      simTime += dts;
       if (Number.isFinite(o.timeScale)) timeScale = Math.max(0, o.timeScale);
-      workerAccum += Math.max(0,dts);
-      const targetFieldS=Math.ceil(simTime/FIELD_STEP_S)*FIELD_STEP_S;
-      const messageInterval=targetFieldS-magneticReadyS>2*FIELD_STEP_S?24:80;
-      if(worker&&!pending&&(timeScale>0||pausedAdvance)&&magneticReadyS<targetFieldS&&now-lastWorkerSend>messageInterval){
-        const step=Math.max(0,targetFieldS-workerRequestedS);
-        workerRequestedS+=step;
-        pending=true;lastWorkerSend=now;workerAccum=0;
-        worker.postMessage({type:'step',dt:step});
+      workerAccum += Math.max(0, dts);
+      const targetFieldS = Math.ceil(simTime / FIELD_STEP_S) * FIELD_STEP_S;
+      const messageInterval = targetFieldS - magneticReadyS > 2 * FIELD_STEP_S ? 24 : 80;
+      if (
+        worker &&
+        !pending &&
+        (timeScale > 0 || pausedAdvance) &&
+        magneticReadyS < targetFieldS &&
+        now - lastWorkerSend > messageInterval
+      ) {
+        const step = Math.max(0, targetFieldS - workerRequestedS);
+        workerRequestedS += step;
+        pending = true;
+        lastWorkerSend = now;
+        workerAccum = 0;
+        worker.postMessage({ type: 'step', dt: step });
       }
       // The region solver consumes all queued field samples before advancing.
-      if(timeScale>0){frozenAtS=null;pausedTargetS=null;}
-      else if(pausedTargetS===null&&frozenAtS===null)frozenAtS=renderedAtS;
-      const renderTime=frozenAtS??Math.min(simTime,magneticReadyS);
-      renderedAtS=renderTime;
-      updateMagneticMap(st,renderTime);
-      if(timeScale===0&&pausedTargetS!==null&&renderTime>=pausedTargetS){
-        frozenAtS=renderTime;pausedTargetS=null;
+      if (timeScale > 0) {
+        frozenAtS = null;
+        pausedTargetS = null;
+      } else if (pausedTargetS === null && frozenAtS === null) frozenAtS = renderedAtS;
+      const renderTime = frozenAtS ?? Math.min(simTime, magneticReadyS);
+      renderedAtS = renderTime;
+      updateMagneticMap(st, renderTime);
+      if (timeScale === 0 && pausedTargetS !== null && renderTime >= pausedTargetS) {
+        frozenAtS = renderTime;
+        pausedTargetS = null;
       }
-      const cl = Math.cos(o.latitudeRad), sl = Math.sin(o.latitudeRad), co = Math.cos(o.longitudeRad), so = Math.sin(o.longitudeRad);
-      const dir = V3(cl * co, sl, cl * so), north = V3(-sl * co, cl, -sl * so), east = V3(-so, 0, co);
-      const travel = north.multiplyScalar(Math.cos(o.headingRad)).add(east.multiplyScalar(Math.sin(o.headingRad)));
-      const fwd = dir.clone().multiplyScalar(-Math.cos(o.tiltRad)).addScaledVector(travel, Math.sin(o.tiltRad)).normalize(), up = dir.clone().multiplyScalar(Math.sin(o.tiltRad)).addScaledVector(travel, Math.cos(o.tiltRad)).normalize(), right = new T.Vector3().crossVectors(fwd, up).normalize();
-      uniforms.uCamDir.value.copy(dir); uniforms.uForward.value.copy(fwd); uniforms.uRight.value.copy(right); uniforms.uUp.value.copy(up);
-      const Rkm = st.radiusM / 1000, tanH = Math.tan((o.fovDeg || 48) * Math.PI / 360);
-      uniforms.uRadiusKm.value = Rkm; uniforms.uAltitudeKm.value = o.altitudeM / 1000; uniforms.uAspect.value = o.aspect; uniforms.uTanHalf.value = tanH;
-      uniforms.uTeff.value = st.teffK; uniforms.uExposure.value = (o.exposure || .8) * 1.1; uniforms.uHasEnv.value = st.activity.hasConvectiveEnvelope ? 1 : 0;
-      const filt = o.filter === 'visible' ? 0 : o.filter === 'halpha' ? 1 : o.filter === 'euv' ? 2 : 3; uniforms.uFilter.value = filt; uniforms.uOccult.value = o.eclipse ? 1 : 0;
+      const cl = Math.cos(o.latitudeRad),
+        sl = Math.sin(o.latitudeRad),
+        co = Math.cos(o.longitudeRad),
+        so = Math.sin(o.longitudeRad);
+      const dir = V3(cl * co, sl, cl * so),
+        north = V3(-sl * co, cl, -sl * so),
+        east = V3(-so, 0, co);
+      const travel = north
+        .multiplyScalar(Math.cos(o.headingRad))
+        .add(east.multiplyScalar(Math.sin(o.headingRad)));
+      const fwd = dir
+          .clone()
+          .multiplyScalar(-Math.cos(o.tiltRad))
+          .addScaledVector(travel, Math.sin(o.tiltRad))
+          .normalize(),
+        up = dir
+          .clone()
+          .multiplyScalar(Math.sin(o.tiltRad))
+          .addScaledVector(travel, Math.cos(o.tiltRad))
+          .normalize(),
+        right = new T.Vector3().crossVectors(fwd, up).normalize();
+      uniforms.uCamDir.value.copy(dir);
+      uniforms.uForward.value.copy(fwd);
+      uniforms.uRight.value.copy(right);
+      uniforms.uUp.value.copy(up);
+      const Rkm = st.radiusM / 1000,
+        tanH = Math.tan(((o.fovDeg || 48) * Math.PI) / 360);
+      uniforms.uRadiusKm.value = Rkm;
+      uniforms.uAltitudeKm.value = o.altitudeM / 1000;
+      uniforms.uAspect.value = o.aspect;
+      uniforms.uTanHalf.value = tanH;
+      uniforms.uTeff.value = st.teffK;
+      uniforms.uExposure.value = (o.exposure || 0.8) * 1.1;
+      uniforms.uHasEnv.value = st.activity.hasConvectiveEnvelope ? 1 : 0;
+      const filt = o.filter === 'visible' ? 0 : o.filter === 'halpha' ? 1 : o.filter === 'euv' ? 2 : 3;
+      uniforms.uFilter.value = filt;
+      uniforms.uOccult.value = o.eclipse ? 1 : 0;
       // the map frame rotates with the mean rotation of the star
-      const omegaEq = 2 * Math.PI / (st.rotation.periodD * 86400), omega0 = omegaEq * (1 - .3 * st.rotation.differential); const rot = (omega0 * renderTime) % (2 * Math.PI);
+      const omegaEq = (2 * Math.PI) / (st.rotation.periodD * 86400),
+        omega0 = omegaEq * (1 - 0.3 * st.rotation.differential);
+      const rot = (omega0 * renderTime) % (2 * Math.PI);
       uniforms.uRot.value = rot;
       // loop pass camera (star radii)
-      const camR = (Rkm + o.altitudeM / 1000) / Rkm; lu.uCam.value.copy(dir).multiplyScalar(camR); lu.uF.value.copy(fwd); lu.uRt.value.copy(right); lu.uU.value.copy(up);
-      lu.uTanHalf.value = tanH; lu.uAspect.value = o.aspect; lu.uRot.value = rot; lu.uPix.value = 2 * tanH / Math.max(300, rend.domElement.clientHeight || 800); lu.uFilter.value = filt; lu.uOccult.value = uniforms.uOccult.value; lu.uExposure.value = uniforms.uExposure.value; lu.uGain.value = .55;
+      const camR = (Rkm + o.altitudeM / 1000) / Rkm;
+      lu.uCam.value.copy(dir).multiplyScalar(camR);
+      lu.uF.value.copy(fwd);
+      lu.uRt.value.copy(right);
+      lu.uU.value.copy(up);
+      lu.uTanHalf.value = tanH;
+      lu.uAspect.value = o.aspect;
+      lu.uRot.value = rot;
+      lu.uPix.value = (2 * tanH) / Math.max(300, rend.domElement.clientHeight || 800);
+      lu.uFilter.value = filt;
+      lu.uOccult.value = uniforms.uOccult.value;
+      lu.uExposure.value = uniforms.uExposure.value;
+      lu.uGain.value = 0.55;
       // ---- volume shader uniforms (star radii) ----
-      U.uCam.value.copy(dir).multiplyScalar(camR); U.uF.value.copy(fwd); U.uRt.value.copy(right); U.uU.value.copy(up);
-      U.uTan.value = tanH; U.uAsp.value = o.aspect; U.uPix.value = 2 * tanH / Math.max(300, rend.domElement.clientHeight || 800);
-      updateCorona(renderTime,o.filter==='euv'||o.eclipse);
-      U.uCorBlend.value=Math.max(0,Math.min(1,(renderTime-corBlendStart)/corBlendDuration)); U.uCorPhase.value=(renderTime/(6*3600))%1; U.uCorElapsed.value=Math.max(0,renderTime-coronaSampleS); U.uTime.value = renderTime; U.uRot.value = rot; U.uH.value = Math.max(1e-6, st.photosphere.pressureScaleHeightM / st.radiusM); U.uG.value = st.photosphere.granuleSizeM / st.radiusM;
+      U.uCam.value.copy(dir).multiplyScalar(camR);
+      U.uF.value.copy(fwd);
+      U.uRt.value.copy(right);
+      U.uU.value.copy(up);
+      U.uTan.value = tanH;
+      U.uAsp.value = o.aspect;
+      U.uPix.value = (2 * tanH) / Math.max(300, rend.domElement.clientHeight || 800);
+      updateCorona(renderTime, o.filter === 'euv' || o.eclipse);
+      U.uCorBlend.value = Math.max(0, Math.min(1, (renderTime - corBlendStart) / corBlendDuration));
+      U.uCorPhase.value = (renderTime / (6 * 3600)) % 1;
+      U.uCorElapsed.value = Math.max(0, renderTime - coronaSampleS);
+      U.uTime.value = renderTime;
+      U.uRot.value = rot;
+      U.uH.value = Math.max(1e-6, st.photosphere.pressureScaleHeightM / st.radiusM);
+      U.uG.value = st.photosphere.granuleSizeM / st.radiusM;
       U.uSurfaceLimb.value.set(...st.photosphere.limbDarkening);
-      U.uSurfaceConvection.value=st.brownDwarf ? 0 : (st.activity.hasConvectiveEnvelope ? 1 : .10);
-      const centrifugalFraction=Math.min(.48,(st.rotation.criticalPeriodD/st.rotation.periodD)**2);
-      U.uGravityDarkening.value.set(centrifugalFraction,st.activity.hasConvectiveEnvelope?.08:.19);
-      U.uSurfaceMagnetism.value=Math.min(1,Math.sqrt(st.activity.spotFraction/.12));
-      U.uMolecularOpacity.value=Math.max(.35,Math.min(1.6,10**(st.metallicityFeH*.45)));
-      const dwarfPatchiness=st.brownDwarf?Math.max(.04,Math.exp(-(((st.teffK-1350)/465)**2)))*(.56+.44*StarPhysics.hash(st.seed,151)):0;
-      U.uDwarfClouds.value.set(dwarfPatchiness,(renderTime/(st.rotation.periodD*86400*2.8))%(2*Math.PI));
-      const fossilTilt=.18+.86*StarPhysics.hash(st.seed,153),fossilLon=2*Math.PI*StarPhysics.hash(st.seed,157);
-      U.uWindAxis.value.set(Math.sin(fossilTilt)*Math.cos(fossilLon),Math.cos(fossilTilt),Math.sin(fossilTilt)*Math.sin(fossilLon));
-      const equatorialFieldT=.5*st.activity.dipoleFieldT;
-      const confinement=1e7*(equatorialFieldT*st.radiusM)**2/Math.max(1,st.wind.massLossKgS*st.wind.terminalVelocityMs);
-      U.uWindConfinement.value=st.activity.fossilField?Math.min(1,Math.log10(1+confinement)/3):0;
-      U.uTeff.value = st.teffK; U.uCentralT.value = st.structure.centralTemperatureK; U.uContrast.value = st.photosphere.granuleContrast; U.uOccult.value = o.eclipse ? 1 : 0; U.uPlasma.value = o.plasma ?? 1; U.uWind.value = Math.max(0,Math.min(1,Math.log10(1+Math.max(0,st.wind.massLossSunPerYr||0)/1e-9)/3)); U.uWindCrossing.value = Math.max(60,st.radiusM/Math.max(1,st.wind.terminalVelocityMs||1)); U.uWindPhase.value = (renderTime / U.uWindCrossing.value * .4) % 1; U.uGT.value = Math.max(60, st.photosphere.granuleLifetimeS); U.uSeed.value = ((Math.imul((st.seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) / 4294967296) * 16;
-      {const gt=U.uGT.value, cross=Math.max(3600,U.uWindCrossing.value*8), tau=2*Math.PI;
-        U.uCellPhase.value.set((renderTime/gt)%4096,(renderTime/(gt*.4))%4096,(renderTime/(gt*8))%4096,(renderTime/(gt*60))%4096);
-        U.uTimeTex.value.set((renderTime/900)%1,(renderTime/7200)%1,(renderTime/12000)%1,(renderTime/42000)%tau);
-        U.uMacroDrift.value.set(Math.sin((renderTime/cross*.37)%tau),Math.sin((renderTime/cross*.23+1.7)%tau),Math.cos((renderTime/cross*.29+.8)%tau));}
-      U.uFilter.value = o.filter === 'visible' ? 1 : o.filter === 'halpha' ? 2 : o.filter === 'euv' ? 3 : 0; U.uExp.value = Math.log2((o.exposure || .8) / .8);
+      U.uSurfaceConvection.value = st.brownDwarf ? 0 : st.activity.hasConvectiveEnvelope ? 1 : 0.1;
+      const centrifugalFraction = Math.min(0.48, (st.rotation.criticalPeriodD / st.rotation.periodD) ** 2);
+      U.uGravityDarkening.value.set(centrifugalFraction, st.activity.hasConvectiveEnvelope ? 0.08 : 0.19);
+      U.uSurfaceMagnetism.value = Math.min(1, Math.sqrt(st.activity.spotFraction / 0.12));
+      U.uMolecularOpacity.value = Math.max(0.35, Math.min(1.6, 10 ** (st.metallicityFeH * 0.45)));
+      const dwarfPatchiness = st.brownDwarf
+        ? Math.max(0.04, Math.exp(-(((st.teffK - 1350) / 465) ** 2))) *
+          (0.56 + 0.44 * StarPhysics.hash(st.seed, 151))
+        : 0;
+      U.uDwarfClouds.value.set(
+        dwarfPatchiness,
+        (renderTime / (st.rotation.periodD * 86400 * 2.8)) % (2 * Math.PI),
+      );
+      const fossilTilt = 0.18 + 0.86 * StarPhysics.hash(st.seed, 153),
+        fossilLon = 2 * Math.PI * StarPhysics.hash(st.seed, 157);
+      U.uWindAxis.value.set(
+        Math.sin(fossilTilt) * Math.cos(fossilLon),
+        Math.cos(fossilTilt),
+        Math.sin(fossilTilt) * Math.sin(fossilLon),
+      );
+      const equatorialFieldT = 0.5 * st.activity.dipoleFieldT;
+      const confinement =
+        (1e7 * (equatorialFieldT * st.radiusM) ** 2) /
+        Math.max(1, st.wind.massLossKgS * st.wind.terminalVelocityMs);
+      U.uWindConfinement.value = st.activity.fossilField ? Math.min(1, Math.log10(1 + confinement) / 3) : 0;
+      U.uTeff.value = st.teffK;
+      U.uCentralT.value = st.structure.centralTemperatureK;
+      U.uContrast.value = st.photosphere.granuleContrast;
+      U.uOccult.value = o.eclipse ? 1 : 0;
+      U.uPlasma.value = o.plasma ?? 1;
+      U.uWind.value = Math.max(
+        0,
+        Math.min(1, Math.log10(1 + Math.max(0, st.wind.massLossSunPerYr || 0) / 1e-9) / 3),
+      );
+      U.uWindCrossing.value = Math.max(60, st.radiusM / Math.max(1, st.wind.terminalVelocityMs || 1));
+      U.uWindPhase.value = ((renderTime / U.uWindCrossing.value) * 0.4) % 1;
+      U.uGT.value = Math.max(60, st.photosphere.granuleLifetimeS);
+      U.uSeed.value = ((Math.imul((st.seed >>> 0) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) / 4294967296) * 16;
+      {
+        const gt = U.uGT.value,
+          cross = Math.max(3600, U.uWindCrossing.value * 8),
+          tau = 2 * Math.PI;
+        U.uCellPhase.value.set(
+          (renderTime / gt) % 4096,
+          (renderTime / (gt * 0.4)) % 4096,
+          (renderTime / (gt * 8)) % 4096,
+          (renderTime / (gt * 60)) % 4096,
+        );
+        U.uTimeTex.value.set(
+          (renderTime / 900) % 1,
+          (renderTime / 7200) % 1,
+          (renderTime / 12000) % 1,
+          (renderTime / 42000) % tau,
+        );
+        U.uMacroDrift.value.set(
+          Math.sin(((renderTime / cross) * 0.37) % tau),
+          Math.sin(((renderTime / cross) * 0.23 + 1.7) % tau),
+          Math.cos(((renderTime / cross) * 0.29 + 0.8) % tau),
+        );
+      }
+      U.uFilter.value = o.filter === 'visible' ? 1 : o.filter === 'halpha' ? 2 : o.filter === 'euv' ? 3 : 0;
+      U.uExp.value = Math.log2((o.exposure || 0.8) / 0.8);
       U.uNoise.value = makeNoise(T);
-      if(!U.uSurfaceNoise.value){
-        const source=U.uNoise.value.image,edge=source.width;
-        const data=source.data.slice(),field=new Float32Array(edge**3);
-        let seed=0x341d7cc5;
-        const random=()=>{
-          seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
-          return (seed>>>0)/4294967296;
+      if (!U.uSurfaceNoise.value) {
+        const source = U.uNoise.value.image,
+          edge = source.width;
+        const data = source.data.slice(),
+          field = new Float32Array(edge ** 3);
+        let seed = 0x341d7cc5;
+        const random = () => {
+          seed ^= seed << 13;
+          seed ^= seed >>> 17;
+          seed ^= seed << 5;
+          return (seed >>> 0) / 4294967296;
         };
         // A periodic band of waves in oblique directions has no cell
         // boundaries. Integer wave vectors keep the 3-D mipmap seamless.
-        const modes=new Set(),tau=2*Math.PI/edge;
-        for(let n=0;n<30;){
-          const k=Array.from({length:3},()=>Math.floor(random()*15)-7);
-          const frequency=Math.hypot(...k);
-          const key=(k.find(x=>x!==0)<0?k.map(x=>-x):k).join(',');
-          if(frequency<3.5||frequency>8.5||modes.has(key)||k.filter(x=>x!==0).length<2)continue;
-          modes.add(key);n++;
-          const phase=random()*2*Math.PI,weight=.7+.6*random();
-          const sinX=Float64Array.from({length:edge},(_,i)=>weight*Math.sin(tau*k[0]*(i+.5)+phase));
-          const cosX=Float64Array.from({length:edge},(_,i)=>weight*Math.cos(tau*k[0]*(i+.5)+phase));
-          for(let z=0;z<edge;z++)for(let y=0;y<edge;y++){
-            const angle=tau*(k[1]*(y+.5)+k[2]*(z+.5)),s=Math.sin(angle),c=Math.cos(angle);
-            const offset=(z*edge+y)*edge;
-            for(let x=0;x<edge;x++)field[offset+x]+=sinX[x]*c+cosX[x]*s;
-          }
+        const modes = new Set(),
+          tau = (2 * Math.PI) / edge;
+        for (let n = 0; n < 30;) {
+          const k = Array.from({ length: 3 }, () => Math.floor(random() * 15) - 7);
+          const frequency = Math.hypot(...k);
+          const key = (k.find((x) => x !== 0) < 0 ? k.map((x) => -x) : k).join(',');
+          if (frequency < 3.5 || frequency > 8.5 || modes.has(key) || k.filter((x) => x !== 0).length < 2)
+            continue;
+          modes.add(key);
+          n++;
+          const phase = random() * 2 * Math.PI,
+            weight = 0.7 + 0.6 * random();
+          const sinX = Float64Array.from(
+            { length: edge },
+            (_, i) => weight * Math.sin(tau * k[0] * (i + 0.5) + phase),
+          );
+          const cosX = Float64Array.from(
+            { length: edge },
+            (_, i) => weight * Math.cos(tau * k[0] * (i + 0.5) + phase),
+          );
+          for (let z = 0; z < edge; z++)
+            for (let y = 0; y < edge; y++) {
+              const angle = tau * (k[1] * (y + 0.5) + k[2] * (z + 0.5)),
+                s = Math.sin(angle),
+                c = Math.cos(angle);
+              const offset = (z * edge + y) * edge;
+              for (let x = 0; x < edge; x++) field[offset + x] += sinX[x] * c + cosX[x] * s;
+            }
         }
-        for(let i=0;i<field.length;i++)data[4*i+3]=Math.round(127.5+124*Math.tanh(field[i]*.20));
-        const tex=new T.Data3DTexture(data,edge,edge,edge);
-        tex.format=T.RGBAFormat;tex.type=T.UnsignedByteType;tex.unpackAlignment=1;
-        tex.wrapS=tex.wrapT=tex.wrapR=T.RepeatWrapping;
-        tex.magFilter=T.LinearFilter;
-        tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
-        U.uSurfaceNoise.value=tex;
+        for (let i = 0; i < field.length; i++)
+          data[4 * i + 3] = Math.round(127.5 + 124 * Math.tanh(field[i] * 0.2));
+        const tex = new T.Data3DTexture(data, edge, edge, edge);
+        tex.format = T.RGBAFormat;
+        tex.type = T.UnsignedByteType;
+        tex.unpackAlignment = 1;
+        tex.wrapS = tex.wrapT = tex.wrapR = T.RepeatWrapping;
+        tex.magFilter = T.LinearFilter;
+        tex.generateMipmaps = true;
+        tex.minFilter = T.LinearMipmapLinearFilter;
+        tex.needsUpdate = true;
+        U.uSurfaceNoise.value = tex;
       }
-      const rotationAxis=V3(0,1,0);
-      const bodyCamera=U.uCam.value.clone().applyAxisAngle(rotationAxis,rot);
-      const bodyForward=fwd.clone().applyAxisAngle(rotationAxis,rot);
-      const origin=[bodyCamera.x,bodyCamera.y,bodyCamera.z];
-      const weatherStates=weather.advance(renderTime,ropeSamples,180,{
-        origin,forward:[bodyForward.x,bodyForward.y,bodyForward.z],halfFov:Math.atan(tanH*Math.max(1,o.aspect))});
-      ropeSamples.length=0;
-      for(let i=0;i<plasmaVolumes.length;i++){
-        const version=weather.slotVersions[i];
-        if(!version||uploadVersions[i]===version)continue;
-        if(plasmaVolumes[i]===emptyPlasma)plasmaVolumes[i]=makePlasmaTexture(weather.volumeSlice(i),128);
-        else{plasmaVolumes[i].image.data=weather.volumeSlice(i);plasmaVolumes[i].needsUpdate=true;}
-        uploadVersions[i]=version;
-      }
-      strandTex.needsUpdate=true;strandPlasmaTex.needsUpdate=true;surfaceTex.needsUpdate=true;
-      const outflows=weather.visibleEjecta(origin);
-      for(let i=0;i<8;i++){
-        const e=outflows[i];
-        U.uEjecta.value[i].set(e?.heightR||0,e?.widthR||0,e?.density||0,e?.ageS||0);
-        if(e){U.uEjectaCenter.value[i].set(...e.direction,0);U.uEjectaAxis.value[i].set(...e.axis,e.id);
-          U.uEjectaShape.value[i].set(e.aspect,e.skew);}
-      }
-      U.uRopeN.value=8;stats.erupting=outflows.length;stats.outflows=outflows;
-      weatherStates.forEach((s,i)=>{
-        if(!s){U.uThermal.value[i].set(0,0,0,0);U.uRope.value[i].set(1,0,0,0);U.uRopeA.value[i].set(0,1,0,-1);return;}
-        const erupt=s.eruptAge>=0;
-        const box=weather.bounds[i];
-        if(box){U.uVolumeMin.value[i].set(...box.lo,0);U.uVolumeSpan.value[i].set(...box.span,0);}
-        U.uVolumeShape.value[i].set(s.size,s.height,s.shear,0);
-        U.uRope.value[i].set(...s.direction,s.size*(1+(erupt?s.eruptAge/3600:0)));
-        U.uRopeA.value[i].set(...s.axis,erupt?Math.min(.999,s.eruptAge/14400):-1);
-        U.uThermal.value[i].set(s.temperatureMK,s.mass,s.ageS,s.footHeating);
+      const rotationAxis = V3(0, 1, 0);
+      const bodyCamera = U.uCam.value.clone().applyAxisAngle(rotationAxis, rot);
+      const bodyForward = fwd.clone().applyAxisAngle(rotationAxis, rot);
+      const origin = [bodyCamera.x, bodyCamera.y, bodyCamera.z];
+      const weatherStates = weather.advance(renderTime, ropeSamples, 180, {
+        origin,
+        forward: [bodyForward.x, bodyForward.y, bodyForward.z],
+        halfFov: Math.atan(tanH * Math.max(1, o.aspect)),
       });
-      stats.weatherRegions=weatherStates.filter(Boolean);stats.weatherModel='field-volume-transport-v3';
-      stats.volumeBuildPending=weather.volumeBuildPending;
+      ropeSamples.length = 0;
+      for (let i = 0; i < plasmaVolumes.length; i++) {
+        const version = weather.slotVersions[i];
+        if (!version || uploadVersions[i] === version) continue;
+        if (plasmaVolumes[i] === emptyPlasma)
+          plasmaVolumes[i] = makePlasmaTexture(weather.volumeSlice(i), 128);
+        else {
+          plasmaVolumes[i].image.data = weather.volumeSlice(i);
+          plasmaVolumes[i].needsUpdate = true;
+        }
+        uploadVersions[i] = version;
+      }
+      strandTex.needsUpdate = true;
+      strandPlasmaTex.needsUpdate = true;
+      surfaceTex.needsUpdate = true;
+      const outflows = weather.visibleEjecta(origin);
+      for (let i = 0; i < 8; i++) {
+        const e = outflows[i];
+        U.uEjecta.value[i].set(e?.heightR || 0, e?.widthR || 0, e?.density || 0, e?.ageS || 0);
+        if (e) {
+          U.uEjectaCenter.value[i].set(...e.direction, 0);
+          U.uEjectaAxis.value[i].set(...e.axis, e.id);
+          U.uEjectaShape.value[i].set(e.aspect, e.skew);
+        }
+      }
+      U.uRopeN.value = 8;
+      stats.erupting = outflows.length;
+      stats.outflows = outflows;
+      weatherStates.forEach((s, i) => {
+        if (!s) {
+          U.uThermal.value[i].set(0, 0, 0, 0);
+          U.uRope.value[i].set(1, 0, 0, 0);
+          U.uRopeA.value[i].set(0, 1, 0, -1);
+          return;
+        }
+        const erupt = s.eruptAge >= 0;
+        const box = weather.bounds[i];
+        if (box) {
+          U.uVolumeMin.value[i].set(...box.lo, 0);
+          U.uVolumeSpan.value[i].set(...box.span, 0);
+        }
+        U.uVolumeShape.value[i].set(s.size, s.height, s.shear, 0);
+        U.uRope.value[i].set(...s.direction, s.size * (1 + (erupt ? s.eruptAge / 3600 : 0)));
+        U.uRopeA.value[i].set(...s.axis, erupt ? Math.min(0.999, s.eruptAge / 14400) : -1);
+        U.uThermal.value[i].set(s.temperatureMK, s.mass, s.ageS, s.footHeating);
+      });
+      stats.weatherRegions = weatherStates.filter(Boolean);
+      stats.weatherModel = 'field-volume-transport-v3';
+      stats.volumeBuildPending = weather.volumeBuildPending;
       root.__starStats = stats;
-      {const lag=Math.max(0,simTime-magneticReadyS)/86400;lagNotice.style.display=lag>.25?'block':'none';if(lag>.25)lagNotice.textContent='Sternwetter rechnet nach: '+lag.toFixed(1)+' Tage';}
-      eventNotice.style.display=stats.erupting>0?'block':'none';if(stats.erupting>0)eventNotice.textContent='Plasmaauswurf aktiv';
-      { const old2 = rend.getRenderTarget(), tone2 = rend.toneMapping;
+      {
+        const lag = Math.max(0, simTime - magneticReadyS) / 86400;
+        lagNotice.style.display = lag > 0.25 ? 'block' : 'none';
+        if (lag > 0.25) lagNotice.textContent = 'Sternwetter rechnet nach: ' + lag.toFixed(1) + ' Tage';
+      }
+      eventNotice.style.display = stats.erupting > 0 ? 'block' : 'none';
+      if (stats.erupting > 0) eventNotice.textContent = 'Plasmaauswurf aktiv';
+      {
+        const old2 = rend.getRenderTarget(),
+          tone2 = rend.toneMapping;
         // the volume is ray-marched at reduced resolution and upscaled with linear filtering (about 3x fewer shader invocations)
-        const sz = rend.getDrawingBufferSize(new T.Vector2()), sc = root.__starScale || (o.detail==='eco'?.45:o.detail==='high'?.85:.65), w = Math.max(64, Math.round(sz.x * sc)), h = Math.max(64, Math.round(sz.y * sc));
-        if(!lowRT||lowRT.width!==w||lowRT.height!==h){
-          lowRT?.dispose();glareHorizontal?.dispose();glareVertical?.dispose();
-          lowRT=makeStarTarget(w,h);blitMat.uniforms.tex.value=lowRT.texture;
-          if(supportsHDR){
-            const glareW=Math.max(24,Math.round(sz.x*.20)),glareH=Math.max(24,Math.round(sz.y*.20));
-            glareHorizontal=makeStarTarget(glareW,glareH);
-            glareVertical=makeStarTarget(glareW,glareH);
-            blitMat.uniforms.glare.value=glareVertical.texture;
+        const sz = rend.getDrawingBufferSize(new T.Vector2()),
+          sc = root.__starScale || (o.detail === 'eco' ? 0.45 : o.detail === 'high' ? 0.85 : 0.65),
+          w = Math.max(64, Math.round(sz.x * sc)),
+          h = Math.max(64, Math.round(sz.y * sc));
+        if (!lowRT || lowRT.width !== w || lowRT.height !== h) {
+          lowRT?.dispose();
+          glareHorizontal?.dispose();
+          glareVertical?.dispose();
+          lowRT = makeStarTarget(w, h);
+          blitMat.uniforms.tex.value = lowRT.texture;
+          if (supportsHDR) {
+            const glareW = Math.max(24, Math.round(sz.x * 0.2)),
+              glareH = Math.max(24, Math.round(sz.y * 0.2));
+            glareHorizontal = makeStarTarget(glareW, glareH);
+            glareVertical = makeStarTarget(glareW, glareH);
+            blitMat.uniforms.glare.value = glareVertical.texture;
           }
         }
-        U.uPix.value=2*tanH/h;
-        const hdr=supportsHDR&&U.uDbg.value<.5;
-        const glareEnabled=hdr&&(filt===0||filt===3)&&!o.eclipse;
-        U.uHDROutput.value=hdr?1:0;blitMat.uniforms.hdr.value=U.uHDROutput.value;
-        blitMat.uniforms.glareStrength.value=glareEnabled?(filt===3?.63:.31):0;
-        try{
-          rend.toneMapping=T.NoToneMapping;rend.setRenderTarget(lowRT);rend.render(vscene,cam);
-          if(glareEnabled){
-            const gu=glareMat.uniforms;
-            gu.tex.value=lowRT.texture;gu.axis.value.set(1.28/glareHorizontal.width,0);gu.extract.value=1;
-            bquad.material=glareMat;rend.setRenderTarget(glareHorizontal);rend.render(bscene,cam);
-            gu.tex.value=glareHorizontal.texture;gu.axis.value.set(0,1.28/glareVertical.height);gu.extract.value=0;
-            rend.setRenderTarget(glareVertical);rend.render(bscene,cam);
+        U.uPix.value = (2 * tanH) / h;
+        const hdr = supportsHDR && U.uDbg.value < 0.5;
+        const glareEnabled = hdr && (filt === 0 || filt === 3) && !o.eclipse;
+        U.uHDROutput.value = hdr ? 1 : 0;
+        blitMat.uniforms.hdr.value = U.uHDROutput.value;
+        blitMat.uniforms.glareStrength.value = glareEnabled ? (filt === 3 ? 0.63 : 0.31) : 0;
+        try {
+          rend.toneMapping = T.NoToneMapping;
+          rend.setRenderTarget(lowRT);
+          rend.render(vscene, cam);
+          if (glareEnabled) {
+            const gu = glareMat.uniforms;
+            gu.tex.value = lowRT.texture;
+            gu.axis.value.set(1.28 / glareHorizontal.width, 0);
+            gu.extract.value = 1;
+            bquad.material = glareMat;
+            rend.setRenderTarget(glareHorizontal);
+            rend.render(bscene, cam);
+            gu.tex.value = glareHorizontal.texture;
+            gu.axis.value.set(0, 1.28 / glareVertical.height);
+            gu.extract.value = 0;
+            rend.setRenderTarget(glareVertical);
+            rend.render(bscene, cam);
           }
-          bquad.material=blitMat;rend.setRenderTarget(null);rend.render(bscene,cam);
-        }finally{
-          bquad.material=blitMat;rend.setRenderTarget(old2);rend.toneMapping=tone2;
+          bquad.material = blitMat;
+          rend.setRenderTarget(null);
+          rend.render(bscene, cam);
+        } finally {
+          bquad.material = blitMat;
+          rend.setRenderTarget(old2);
+          rend.toneMapping = tone2;
         }
       }
       return;
       if (loopMesh) loopMesh.visible = camR > 1;
       // local convection box: one box under the camera (star frame), only when close enough for granules to be resolved
-      const gKm = st.photosphere.granuleSizeM / 1000, boxKm = 6 * gKm, close = (o.altitudeM / 1000) < 40 * boxKm;
-      uniforms.uBoxKm.value = boxKm; uniforms.uConv.value = st.activity.hasConvectiveEnvelope ? Math.min(1.4, Math.max(.35, st.photosphere.granuleContrast / .15)) : .18;
+      const gKm = st.photosphere.granuleSizeM / 1000,
+        boxKm = 6 * gKm,
+        close = o.altitudeM / 1000 < 40 * boxKm;
+      uniforms.uBoxKm.value = boxKm;
+      uniforms.uConv.value = st.activity.hasConvectiveEnvelope
+        ? Math.min(1.4, Math.max(0.35, st.photosphere.granuleContrast / 0.15))
+        : 0.18;
       if (close && !convFailed) {
         try {
           if (!conv) conv = makeConvection(T, rend);
-          const nad = new T.Vector3().copy(dir).applyAxisAngle(new T.Vector3(0, 1, 0), rot);    // camera nadir in the star frame
-          if (!boxAnchor || nad.angleTo(boxAnchor) * Rkm > .3 * boxKm) {
-            boxAnchor = nad.clone(); const e1 = new T.Vector3(0, 1, 0).cross(boxAnchor); if (e1.lengthSq() < 1e-8) e1.set(1, 0, 0); e1.normalize(); const e2 = new T.Vector3().crossVectors(boxAnchor, e1).normalize();
-            uniforms.uBoxP0.value.copy(boxAnchor); uniforms.uBoxE1.value.copy(e1); uniforms.uBoxE2.value.copy(e2);
+          const nad = new T.Vector3().copy(dir).applyAxisAngle(new T.Vector3(0, 1, 0), rot); // camera nadir in the star frame
+          if (!boxAnchor || nad.angleTo(boxAnchor) * Rkm > 0.3 * boxKm) {
+            boxAnchor = nad.clone();
+            const e1 = new T.Vector3(0, 1, 0).cross(boxAnchor);
+            if (e1.lengthSq() < 1e-8) e1.set(1, 0, 0);
+            e1.normalize();
+            const e2 = new T.Vector3().crossVectors(boxAnchor, e1).normalize();
+            uniforms.uBoxP0.value.copy(boxAnchor);
+            uniforms.uBoxE1.value.copy(e1);
+            uniforms.uBoxE2.value.copy(e2);
           }
-          const unit = Math.max(60, st.photosphere.granuleLifetimeS) / 12, want = dts / unit / .08;
+          const unit = Math.max(60, st.photosphere.granuleLifetimeS) / 12,
+            want = dts / unit / 0.08;
           const nst = conv.advance(st.seed >>> 0, Math.min(want, 3));
-          if (conv.ready && (nst > 0 && ++meanCount % 20 === 0 || !meansDone)) { uniforms.uTMean.value = conv.means(); meansDone = true; }
-          uniforms.uVol.value = conv.volume(); uniforms.uBoxOn.value = conv.ready ? 1 : 0; root.__starConv = conv;
-        } catch (e) { convFailed = true; uniforms.uBoxOn.value = 0; root.__starConvErr = String(e && e.stack || e); }
+          if (conv.ready && ((nst > 0 && ++meanCount % 20 === 0) || !meansDone)) {
+            uniforms.uTMean.value = conv.means();
+            meansDone = true;
+          }
+          uniforms.uVol.value = conv.volume();
+          uniforms.uBoxOn.value = conv.ready ? 1 : 0;
+          root.__starConv = conv;
+        } catch (e) {
+          convFailed = true;
+          uniforms.uBoxOn.value = 0;
+          root.__starConvErr = String((e && e.stack) || e);
+        }
       } else uniforms.uBoxOn.value = 0;
       root.__starStats = stats;
       {
-        const ry = new T.Vector3(0, 1, 0), list = ropes.map(r => { const c = new T.Vector3(...r.c).applyAxisAngle(ry, -rot); return { r, c, score: (r.state === 'erupt' ? 10 : 0) + c.dot(dir) }; }).sort((a, b) => b.score - a.score).slice(0, 4);
+        const ry = new T.Vector3(0, 1, 0),
+          list = ropes
+            .map((r) => {
+              const c = new T.Vector3(...r.c).applyAxisAngle(ry, -rot);
+              return { r, c, score: (r.state === 'erupt' ? 10 : 0) + c.dot(dir) };
+            })
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 4);
         uniforms.uARn.value = list.length;
         list.forEach((q, i) => {
-          const ax = new T.Vector3(...q.r.ax).applyAxisAngle(ry, -rot), dur = 3 * 3600;
-          const e = q.r.state === 'erupt' ? Math.min(.999, q.r.age / dur) : -1;
-          uniforms.uARc.value[i].set(q.c.x, q.c.y, q.c.z, q.r.sep); uniforms.uARt.value[i].set(ax.x, ax.y, ax.z, e);
-          uniforms.uARs.value[i].set(Math.min(2, .6 + q.r.flux / 1e22), q.r.h / q.r.sep, 1, q.r.seed);
-          if (i < 4) lu.uFl.value[i].set(q.c.x, q.c.y, q.c.z, e >= 0 && e < .35 ? (1 - e / .35) * 8 : 0);
+          const ax = new T.Vector3(...q.r.ax).applyAxisAngle(ry, -rot),
+            dur = 3 * 3600;
+          const e = q.r.state === 'erupt' ? Math.min(0.999, q.r.age / dur) : -1;
+          uniforms.uARc.value[i].set(q.c.x, q.c.y, q.c.z, q.r.sep);
+          uniforms.uARt.value[i].set(ax.x, ax.y, ax.z, e);
+          uniforms.uARs.value[i].set(Math.min(2, 0.6 + q.r.flux / 1e22), q.r.h / q.r.sep, 1, q.r.seed);
+          if (i < 4) lu.uFl.value[i].set(q.c.x, q.c.y, q.c.z, e >= 0 && e < 0.35 ? (1 - e / 0.35) * 8 : 0);
         });
         for (let i = list.length; i < 4; i++) lu.uFl.value[i].set(0, 1, 0, 0);
       }
-      const old = rend.getRenderTarget(), tone = rend.toneMapping, ac = rend.autoClear;
-      try { rend.setRenderTarget(null); rend.toneMapping = T.NoToneMapping; rend.render(scene, cam); } finally { rend.setRenderTarget(old); rend.toneMapping = tone; rend.autoClear = ac; }
-    }
-    function triggerFlare(regionId=null) {
-      // trigger: the flux rope nearest to the line of sight erupts (it still needs a rope that has built up)
-      const d = uniforms.uCamDir.value.clone().applyAxisAngle(new T.Vector3(0, 1, 0), uniforms.uRot.value);
-      if(worker){
-        const visible=stats.weatherRegions||[];
-        const target=visible.filter(r=>r.eruptAge<0).reduce((best,r)=>{
-          const score=Math.abs(d.dot(V3(...r.direction))-.1);
-          return score<(best?.score??Infinity)?{id:r.id,score}:best;
-        },null);
-        worker.postMessage({type:'erupt',atS:renderedAtS,regionId:regionId??target?.id,dir:[d.x,d.y,d.z]});
+      const old = rend.getRenderTarget(),
+        tone = rend.toneMapping,
+        ac = rend.autoClear;
+      try {
+        rend.setRenderTarget(null);
+        rend.toneMapping = T.NoToneMapping;
+        rend.render(scene, cam);
+      } finally {
+        rend.setRenderTarget(old);
+        rend.toneMapping = tone;
+        rend.autoClear = ac;
       }
     }
-    return { render, triggerFlare, advance: (seconds,fromDisplayed=false)=>{const v=Number(seconds),n=Number.isFinite(v)?Math.max(0,v):0;if(fromDisplayed&&n>0&&pausedTargetS===null)simTime=renderedAtS;simTime+=n;workerAccum+=n;pausedAdvance=pausedAdvance||n>0;if(n>0){frozenAtS=null;pausedTargetS=simTime;}}, reset:()=>{simTime=0;renderedAtS=0;workerAccum=0;pausedAdvance=false;key=null;}, stats: () => ({ ...stats, simTimeS: simTime }),
-        snapshot: () => ({simTimeS:simTime, spotModelCoverage:stats.spotModelCoverage??null, spotMapCoverage:stats.spotMapCoverage??null,
-          weatherModel:stats.weatherModel,atmosphereRegions:(stats.weatherRegions||[]).map(r=>({...r,
-            direction:r.direction.slice(),axis:r.axis.slice(),footpoints:r.footpoints?.map(p=>p.slice())??null,
-            ejecta:r.ejecta?{...r.ejecta,direction:r.ejecta.direction.slice(),axis:r.ejecta.axis.slice()}:null})),
-          outflows:(stats.outflows||[]).map(e=>({...e,direction:e.direction.slice(),axis:e.axis.slice()})),
-          magneticMapAgeS:Number.isFinite(stats.mapAtSim)?Math.max(0,simTime-stats.mapAtSim):null,
-          weatherSimTimeS:renderedAtS,backlogS:Math.max(0,simTime-magneticReadyS),
-          regions:ropes.map(r=>({direction:r.c.slice(),axis:r.ax.slice(),separation:r.sep,state:r.state,
-            ageS:r.state==='erupt'?r.age+Math.max(0,simTime-(stats.messageAtSim??simTime)):null,fluxMx:r.flux??null,manual:!!r.manual}))}),
-        isCurrent: st => key === (st.seed + '|' + st.massSun + '|' + st.ageGyr + '|' + st.metallicityFeH),
-        uniforms, get displayedTime() { return renderedAtS; }, get simTime() { return simTime; } };
+    function triggerFlare(regionId = null) {
+      // trigger: the flux rope nearest to the line of sight erupts (it still needs a rope that has built up)
+      const d = uniforms.uCamDir.value.clone().applyAxisAngle(new T.Vector3(0, 1, 0), uniforms.uRot.value);
+      if (worker) {
+        const visible = stats.weatherRegions || [];
+        const target = visible
+          .filter((r) => r.eruptAge < 0)
+          .reduce((best, r) => {
+            const score = Math.abs(d.dot(V3(...r.direction)) - 0.1);
+            return score < (best?.score ?? Infinity) ? { id: r.id, score } : best;
+          }, null);
+        worker.postMessage({
+          type: 'erupt',
+          atS: renderedAtS,
+          regionId: regionId ?? target?.id,
+          dir: [d.x, d.y, d.z],
+        });
+      }
+    }
+    return {
+      render,
+      triggerFlare,
+      advance: (seconds, fromDisplayed = false) => {
+        const v = Number(seconds),
+          n = Number.isFinite(v) ? Math.max(0, v) : 0;
+        if (fromDisplayed && n > 0 && pausedTargetS === null) simTime = renderedAtS;
+        simTime += n;
+        workerAccum += n;
+        pausedAdvance = pausedAdvance || n > 0;
+        if (n > 0) {
+          frozenAtS = null;
+          pausedTargetS = simTime;
+        }
+      },
+      reset: () => {
+        simTime = 0;
+        renderedAtS = 0;
+        workerAccum = 0;
+        pausedAdvance = false;
+        key = null;
+      },
+      stats: () => ({ ...stats, simTimeS: simTime }),
+      snapshot: () => ({
+        simTimeS: simTime,
+        spotModelCoverage: stats.spotModelCoverage ?? null,
+        spotMapCoverage: stats.spotMapCoverage ?? null,
+        weatherModel: stats.weatherModel,
+        atmosphereRegions: (stats.weatherRegions || []).map((r) => ({
+          ...r,
+          direction: r.direction.slice(),
+          axis: r.axis.slice(),
+          footpoints: r.footpoints?.map((p) => p.slice()) ?? null,
+          ejecta: r.ejecta
+            ? { ...r.ejecta, direction: r.ejecta.direction.slice(), axis: r.ejecta.axis.slice() }
+            : null,
+        })),
+        outflows: (stats.outflows || []).map((e) => ({
+          ...e,
+          direction: e.direction.slice(),
+          axis: e.axis.slice(),
+        })),
+        magneticMapAgeS: Number.isFinite(stats.mapAtSim) ? Math.max(0, simTime - stats.mapAtSim) : null,
+        weatherSimTimeS: renderedAtS,
+        backlogS: Math.max(0, simTime - magneticReadyS),
+        regions: ropes.map((r) => ({
+          direction: r.c.slice(),
+          axis: r.ax.slice(),
+          separation: r.sep,
+          state: r.state,
+          ageS: r.state === 'erupt' ? r.age + Math.max(0, simTime - (stats.messageAtSim ?? simTime)) : null,
+          fluxMx: r.flux ?? null,
+          manual: !!r.manual,
+        })),
+      }),
+      isCurrent: (st) => key === st.seed + '|' + st.massSun + '|' + st.ageGyr + '|' + st.metallicityFeH,
+      uniforms,
+      get displayedTime() {
+        return renderedAtS;
+      },
+      get simTime() {
+        return simTime;
+      },
+    };
   }
   root.StarSimView = { version: 4, createView };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
-

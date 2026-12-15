@@ -1,0 +1,12 @@
+{
+  "web/src/forge/core.js": {
+    "no-const-assign": {
+      "count": 1
+    }
+  },
+  "web/src/stars/renderer.js": {
+    "no-unreachable": {
+      "count": 4
+    }
+  }
+}

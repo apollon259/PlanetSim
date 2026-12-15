@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TOKEN = re.compile(r"{{(viewer64|(?:src|vendor)/[a-zA-Z0-9_./-]+)}}")
+# JS fragments use comment directives so editors and linters can parse their host files.
+TOKEN = re.compile(r"/\*{{(src/[a-zA-Z0-9_./-]+\.js)}}\*/|{{(viewer64|(?:src|vendor)/[a-zA-Z0-9_./-]+)}}")
 
 
 def render(name, stack=()):
@@ -16,7 +17,7 @@ def render(name, stack=()):
     path = (ROOT / name).resolve()
     if not path.is_relative_to(ROOT):
         raise ValueError(name)
-    return TOKEN.sub(lambda match: render(match[1], stack + (name,)),
+    return TOKEN.sub(lambda match: render(match[1] or match[2], stack + (name,)),
                      path.read_text(encoding="utf-8"))
 
 

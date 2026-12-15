@@ -1,0 +1,7 @@
+node_modules/
+web/vendor/
+web/dist/
+web/artifacts/
+native/
+**/*.glsl
+**/*.html.in
