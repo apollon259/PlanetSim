@@ -1,11 +1,6 @@
 name: PlanetSim
 
 on:
-  push:
-    branches: [main]
-    paths: ['web/**', 'native/**', '.github/workflows/checks.yml']
-  pull_request:
-    paths: ['web/**', 'native/**', '.github/workflows/checks.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,16 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: python web/tools/build.py
-      - run: node web/tests/model/referenz.cjs
+      - run: python tools/check.py --target web
 
   native:
     name: C++ build and model checks
     runs-on: windows-2022
     timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: native
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,11 +38,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python prepare.py
-      - run: .\build.cmd
-      - name: Run numerical self-test
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          $process = Start-Process .\Planetentechnologie.exe -ArgumentList '--self-test Prueflauf-Kern' -WindowStyle Hidden -PassThru -Wait
-          Get-Content Prueflauf-Kern/Selbsttest.txt
-          exit $process.ExitCode
+      - run: python tools/check.py --target native

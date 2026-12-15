@@ -13,6 +13,14 @@ Referenzwerte nur zusammen mit einer begründeten Modelländerung aktualisieren.
 
 Quellcode und neue Prüffälle gehören in denselben Änderungsvorschlag. Build-Ausgaben, lokale Caches, Bildschirmaufnahmen und ausführbare Dateien bleiben außerhalb des Git-Verlaufs. Bei neuen Fremdanteilen Herkunft, Version, Lizenz und Verwendungszweck im jeweiligen Projektteil festhalten.
 
-## Automatische Prüfungen
+## Gemeinsamer Prüflauf
 
-[GitHub Actions](.github/workflows/checks.yml) baut beide Anwendungen bei Änderungen an ihren Quellen und prüft die Web-Referenzwerte. Der manuelle Start unter **Actions → PlanetSim → Run workflow** führt zusätzlich den nativen Selbsttest mit 256 Ausgangszuständen aus. Die interaktiven Kamera- und GPU-Prüfungen laufen lokal.
+Im Stammverzeichnis unter Windows mit den [nativen Build-Werkzeugen](native/README.md#build), Python 3.12 und Node.js 24 ausführen.
+
+```powershell
+python tools/check.py
+```
+
+Der Befehl baut beide Anwendungen, vergleicht die Web-Referenzwerte und startet den nativen Selbsttest mit 256 Ausgangszuständen. Mit `--target web` oder `--target native` lässt sich ein Bereich auswählen. `--browser` ergänzt die beiden Edge-Tests und installiert deren Abhängigkeiten über `npm ci`. Interaktive Kamera- und GPU-Prüfungen laufen separat.
+
+Der [optionale GitHub-Workflow](.github/workflows/checks.yml) verwendet dieselben Befehle. Er lässt sich bei verfügbarem Windows-Runner manuell über **Actions → PlanetSim → Run workflow** starten.
